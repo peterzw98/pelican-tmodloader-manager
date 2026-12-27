@@ -2,8 +2,8 @@
 
 namespace TmodLoaderManager;
 
-use Illuminate\Http\Client\{PendingRequest, Pool, Response};
-use Illuminate\Support\Facades\{Cache, Http};
+use Illuminate\Http\Client\{ConnectionException, PendingRequest, Pool, Response};
+use Illuminate\Support\Facades\{Cache, Http, RateLimiter};
 use RuntimeException;
 
 /** Steam Workshop. Details and collections work without a key, the search and the lookup of names need one. */
@@ -12,6 +12,9 @@ final class Workshop
     public const APP = 1281930;
 
     private const API = 'https://api.steampowered.com/';
+
+    /** Requests with the key for each user and hour. Steam allows 100,000 a day for the whole panel. */
+    private const QUOTA = 1000;
 
     private const SORT = ['popular' => 9, 'updated' => 21, 'text' => 12];
 
@@ -56,21 +59,53 @@ final class Workshop
     private static function fetch(array $ids): array
     {
         if (self::searchable()) {
-            $response = self::client()->get(self::API.'IPublishedFileService/GetDetails/v1/', ['input_json' => json_encode([
+            self::quota(1);
+            $response = self::send(fn () => self::client()->get(self::API.'IPublishedFileService/GetDetails/v1/', ['input_json' => json_encode([
                 'publishedfileids' => $ids, 'includechildren' => true, 'includekvtags' => true, 'includetags' => true, 'short_description' => true,
-            ])]);
+            ])]));
             // An invalid key must not stop what works without one.
             if ($response->successful()) {
                 return self::items($response);
             }
         }
 
-        return self::items(Http::connectTimeout(5)->timeout(20)->asForm()->post(self::API.'ISteamRemoteStorage/GetPublishedFileDetails/v1/',
-            ['itemcount' => count($ids), 'publishedfileids' => $ids]));
+        return self::items(self::send(fn () => Http::connectTimeout(5)->timeout(20)->asForm()->post(self::API.'ISteamRemoteStorage/GetPublishedFileDetails/v1/',
+            ['itemcount' => count($ids), 'publishedfileids' => $ids])));
+    }
+
+    /** Every action on the page asks Steam. If it does not answer, the next ones fail at once instead of waiting again. */
+    private static function send(callable $request): mixed
+    {
+        if (Cache::has('tmm:steam:down')) {
+            throw new RuntimeException('Steam did not answer a moment ago');
+        }
+        try {
+            $result = $request();
+        } catch (ConnectionException $e) {
+            Cache::put('tmm:steam:down', true, 30);
+            throw $e;
+        }
+        foreach (is_array($result) ? $result : [] as $response) {
+            if (!$response instanceof Response) {
+                Cache::put('tmm:steam:down', true, 30);
+                throw new RuntimeException('Steam not reachable');
+            }
+        }
+
+        return $result;
+    }
+
+    private static function quota(int $requests): void
+    {
+        $key = 'tmm:steam:'.(auth()->id() ?? 'system');
+        if (RateLimiter::attempts($key) + $requests > self::QUOTA) {
+            throw new Problem('steam_limit');
+        }
+        RateLimiter::increment($key, 3600, $requests);
     }
 
     /**
-     * Replaces collections by the entries in them.
+     * Replaces collections by the entries in them, also those of collections within collections.
      *
      * @param  string[]  $ids
      * @return string[]
@@ -78,21 +113,35 @@ final class Workshop
     public static function expand(array $ids): array
     {
         $result = [];
-        foreach (array_chunk($ids, 100) as $chunk) {
-            $response = Http::connectTimeout(5)->timeout(20)->asForm()->post(self::API.'ISteamRemoteStorage/GetCollectionDetails/v1/',
-                ['collectioncount' => count($chunk), 'publishedfileids' => $chunk])->throw();
-            $collections = array_column($response->json('response.collectiondetails') ?? [], 'children', 'publishedfileid');
-            foreach ($chunk as $id) {
-                $children = array_filter($collections[$id] ?? [], fn ($child) => ($child['filetype'] ?? null) === 0);
-                $result = [...$result, ...($children ? array_map(strval(...), array_column($children, 'publishedfileid')) : [$id])];
+        $asked = $open = array_fill_keys($ids, true);
+        while ($open) {
+            $next = [];
+            foreach (array_chunk(array_map(strval(...), array_keys($open)), 100) as $chunk) {
+                $response = self::send(fn () => Http::connectTimeout(5)->timeout(20)->asForm()->post(self::API.'ISteamRemoteStorage/GetCollectionDetails/v1/',
+                    ['collectioncount' => count($chunk), 'publishedfileids' => $chunk]))->throw();
+                $collections = array_column($response->json('response.collectiondetails') ?? [], null, 'publishedfileid');
+                foreach ($chunk as $id) {
+                    if ((int) ($collections[$id]['result'] ?? 0) !== 1) {
+                        $result[$id] = true;
+                    }
+                    foreach ($collections[$id]['children'] ?? [] as $child) {
+                        $type = $child['filetype'] ?? null;
+                        if ($type === 0) {
+                            $result[$child['publishedfileid']] = true;
+                        } elseif ($type === 2 && !isset($asked[$child['publishedfileid']])) {
+                            // Collections may contain each other.
+                            $asked[$child['publishedfileid']] = $next[$child['publishedfileid']] = true;
+                        }
+                    }
+                }
             }
-        }
-        $result = array_values(array_unique($result));
-        if (count($result) > Lists::LIMIT) {
-            throw new Problem('list_long', ['limit' => Lists::LIMIT]);
+            if (count($result) > Lists::LIMIT || count($asked) > Lists::LIMIT) {
+                throw new Problem('list_long', ['limit' => Lists::LIMIT]);
+            }
+            $open = $next;
         }
 
-        return $result;
+        return array_map(strval(...), array_keys($result));
     }
 
     /**
@@ -104,14 +153,18 @@ final class Workshop
     public static function named(array $names): array
     {
         $found = [];
+        foreach ($names as $name) {
+            if (($ids = Cache::get(self::nameKey($name))) !== null) {
+                $found[$name] = $ids;
+            }
+        }
+        $names = array_values(array_filter($names, fn ($name) => !isset($found[$name])));
+        self::quota(count($names));
         foreach (array_chunk($names, 10) as $chunk) {
-            $responses = Http::pool(fn (Pool $pool) => array_map(fn ($name) => $pool->as($name)
+            $responses = self::send(fn () => Http::pool(fn (Pool $pool) => array_map(fn ($name) => $pool->as($name)
                 ->withHeaders(['x-webapi-key' => config('tmodloader-manager.steam_key')])->connectTimeout(5)->timeout(20)
-                ->get(self::API.'IPublishedFileService/QueryFiles/v1/', self::query(['required_kv_tags' => [['key' => 'name', 'value' => $name]]], 1, 10)), $chunk));
+                ->get(self::API.'IPublishedFileService/QueryFiles/v1/', self::query(['required_kv_tags' => [['key' => 'name', 'value' => $name]]], 1, 10)), $chunk)));
             foreach ($chunk as $name) {
-                if (!$responses[$name] instanceof Response) {
-                    throw new RuntimeException('Steam not reachable');
-                }
                 self::allowed($responses[$name]);
                 $found[$name] = [];
                 foreach (self::items($responses[$name]) as $item) {
@@ -121,10 +174,16 @@ final class Workshop
                         $found[$name][] = $entry['id'];
                     }
                 }
+                Cache::put(self::nameKey($name), $found[$name], 3600);
             }
         }
 
         return $found;
+    }
+
+    private static function nameKey(string $name): string
+    {
+        return 'tmm:name:'.hash('sha256', $name);
     }
 
     /** @return array{items: array<int|string, array>, total: int} */
@@ -134,8 +193,9 @@ final class Workshop
 
         return Cache::remember('tmm:search:'.hash('sha256', serialize([$text, $sort, $page, $perPage])), 300, function () use ($text, $sort, $page, $perPage) {
             $order = self::SORT[$text !== '' && $sort === 'popular' ? 'text' : $sort] ?? self::SORT['popular'];
-            $response = self::client()->get(self::API.'IPublishedFileService/QueryFiles/v1/',
-                self::query(['query_type' => $order, 'search_text' => $text, 'requiredtags' => ['1.4.4']], $page, $perPage));
+            self::quota(1);
+            $response = self::send(fn () => self::client()->get(self::API.'IPublishedFileService/QueryFiles/v1/',
+                self::query(['query_type' => $order, 'search_text' => $text, 'requiredtags' => ['1.4.4']], $page, $perPage)));
             self::allowed($response);
             $items = [];
             foreach (self::items($response) as $item) {

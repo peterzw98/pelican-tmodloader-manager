@@ -121,6 +121,9 @@ final class Operations
     {
         $plan = ['save' => self::canBackup($server) && ($backup || $plan['risky']), 'start' => $start] + $plan;
         self::guard($server, $user, $plan);
+        if ($plan['save']) {
+            self::checkBackup($server);
+        }
         DB::transaction(function () use ($server, $plan) {
             Server::whereKey($server->id)->lockForUpdate()->firstOrFail();
             if (DB::table('tmm_operations')->where('request', $plan['request'])->exists()) {
@@ -148,6 +151,18 @@ final class Operations
         return $row->active && ($row->state === 'blocked' || now()->subMinutes(45)->gt($row->updated_at)
             // Wings forgets the script when it restarts. Nothing was exchanged yet, so giving up is safe.
             || ($row->state === 'loading' && now()->subMinutes(30)->gt($row->created_at)));
+    }
+
+    /** The same limits as in the panel, checked before the server is stopped. */
+    public static function checkBackup(Server $server): void
+    {
+        if ($server->backups()->nonFailed()->count() >= $server->backup_limit) {
+            throw new Problem('backup_slots');
+        }
+        $period = (int) config('backups.throttles.period');
+        if ($period > 0 && $server->backups()->where('created_at', '>=', now()->subSeconds($period))->nonFailed()->count() >= config('backups.throttles.limit')) {
+            throw new Problem('backup_throttled');
+        }
     }
 
     /** Files may have been exchanged only in part, which can still be taken back. */

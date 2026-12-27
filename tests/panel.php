@@ -80,6 +80,8 @@ check(!$try($all, ['running' => true]) && $try([...$all, 'control.stop'], ['runn
 check(!$try($all, ['start' => true]) && $try([...$all, 'control.start'], ['start' => true]), 'starting needs its own permission');
 check(!$try($all, ['server' => 'c']) && !$try($all, ['actor' => 1]) && !$try($all, ['profile' => 'x']), 'plan of another server, user or egg');
 
+require __DIR__.'/flow.php';
+
 foreach (['strings', 'errors'] as $file) {
     $keys = array_map(fn ($language) => array_keys(Arr::dot(require dirname(__DIR__)."/lang/$language/$file.php")), ['de', 'en']);
     check($keys[0] === $keys[1], "both languages have the same texts: $file");

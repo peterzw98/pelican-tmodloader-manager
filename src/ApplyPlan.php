@@ -226,7 +226,8 @@ final class ApplyPlan implements ShouldQueue
                 $plan['notes'][] = ['client', ['name' => $name]];
             }
             $noted = array_column(array_column($plan['notes'], 1), 'name');
-            foreach (array_diff($result['absent'], $noted) as $name) {
+            $absent = array_diff($result['absent'], $noted);
+            foreach (count($absent) > ($plan['unnamed'] ?? 0) ? $absent : [] as $name) {
                 $plan['notes'][] = ['absent', ['name' => $name]];
             }
             $plan['after'] = $after;
@@ -323,6 +324,8 @@ final class ApplyPlan implements ShouldQueue
         $plan = json_decode($row->plan, true);
         if ($error instanceof Problem) {
             $plan['error'] = $error->data();
+        } else {
+            $plan['error'] ??= ['key' => 'technical', 'replace' => []];
         }
         if ($row->state === 'writing') {
             $this->phase('rollback', $plan);

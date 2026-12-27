@@ -35,5 +35,7 @@ return [
     'space' => 'Zu wenig Speicherplatz: :needed MB nötig, :free MB frei.',
     'startup' => 'Der Startbefehl nutzt andere Mod-Ordner als das Egg.',
     'steam_key' => 'Steam lehnt den hinterlegten Schlüssel ab.',
+    'steam_limit' => 'Du hast sehr viele Anfragen an Steam gestellt. Bitte in einer Stunde noch einmal versuchen.',
+    'technical' => 'Ein technischer Fehler ist aufgetreten. Einzelheiten stehen im Protokoll des Panels.',
     'unavailable' => 'Diese Mod gibt es im tModLoader-Workshop nicht oder nicht mehr: :id.',
 ];

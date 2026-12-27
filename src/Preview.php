@@ -61,8 +61,11 @@ final class Preview
         }
         $found = $this->collect($ids, false);
 
+        // Mods that are left out were already named with their title. Without a key their internal names are not known.
+        $names = $names === null ? null : array_values(array_diff($names, $found['skipped']));
+
         return $this->finish(['load' => $found['load'], 'notes' => [...$notes, ...$found['notes']],
-            'change' => ['enable' => $found['enable'], 'exclusive' => true] + ($names === null ? [] : ['names' => [...$names, ...$found['added']]])], true);
+            'unnamed' => count(array_keys($found['skipped'], null, true)), 'change' => ['enable' => $found['enable'], 'exclusive' => true] + ($names === null ? [] : ['names' => [...$names, ...$found['added']]])], true);
     }
 
     /** Workshop IDs for a list that only contains names. */
@@ -163,22 +166,24 @@ final class Preview
     /**
      * Decides for each entry whether it has to be downloaded, and adds the mods it needs.
      *
-     * @param  bool  $strict  Refuse entries that cannot be used instead of leaving them out
-     * @return array{load: array, enable: string[], added: string[], notes: array}
+     * @param  bool  $strict  Refuse given entries that cannot be used instead of leaving them out
+     * @return array{load: array, enable: string[], added: string[], skipped: array, notes: array}
      */
     private function collect(array $ids, bool $strict): array
     {
-        $load = $notes = $enable = $added = [];
+        $load = $notes = $enable = $added = $skipped = [];
         $wanted = $ids;
         for ($open = $ids; $open; $open = $next) {
             $details = Workshop::details($open);
             $next = [];
             foreach ($open as $id) {
                 $item = $details[$id] ?? null;
+                $given = in_array($id, $ids, true);
                 $mod = $this->state['mods'][$id] ?? null;
                 $present = $mod || in_array($id, array_map(strval(...), $this->state['unknown']), true);
                 if (!$item && !$present) {
-                    if ($strict || !in_array($id, $ids, true)) {
+                    // What a mod really needs is in its file and is checked after loading. The list of Steam may be outdated.
+                    if ($strict && $given) {
                         throw new Problem('unavailable', ['id' => $id]);
                     }
                     $notes[] = ['unavailable', ['id' => $id]];
@@ -186,15 +191,16 @@ final class Preview
                     continue;
                 }
                 if ($item['client'] ?? false) {
-                    if ($strict) {
+                    if ($strict && $given) {
                         throw new Problem('client', ['name' => $item['title']]);
                     }
                     $notes[] = ['client', ['name' => $item['title']]];
+                    $skipped[] = $item['name'];
 
                     continue;
                 }
                 $enable[] = $id;
-                if (!in_array($id, $ids, true) && isset($item['name'])) {
+                if (!$given && isset($item['name'])) {
                     $added[] = $item['name'];
                 }
                 if ($item && (!$present || ($mod && $item['updated'] > $mod['updated']))) {
@@ -218,7 +224,7 @@ final class Preview
             throw new Problem('nothing');
         }
 
-        return compact('load', 'enable', 'added', 'notes');
+        return compact('load', 'enable', 'added', 'skipped', 'notes');
     }
 
     private function finish(array $parts, bool $risky): array
@@ -227,6 +233,9 @@ final class Preview
         // Downloads need the script, and it also reads mods that are not known yet. Without them the result could not be checked.
         $plan['scan'] = ($parts['scan'] ?? false) || $plan['load'] || ($this->state['unknown'] && !isset($plan['undo']));
         $plan['risky'] = $risky && $this->disk->hasWorld();
+        if ($plan['risky'] && Operations::canBackup($this->server)) {
+            Operations::checkBackup($this->server);
+        }
         $this->space(array_sum(array_column($plan['load'], 'size')));
 
         if (!$plan['scan'] && !isset($plan['undo'])) {

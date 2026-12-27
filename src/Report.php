@@ -7,6 +7,11 @@ use RuntimeException;
 /** Reads what the install script found: which downloads worked and what every mod file says about itself. */
 final class Report
 {
+    /** Far more than real mods have. Keeps a crafted file from filling the memory of the queue. */
+    private const ENTRIES = 1000;
+
+    private const TEXT = 500;
+
     private const SIDES = ['Both', 'Client', 'Server', 'NoSync'];
 
     /** @param  array<int|string, array>  $live  @param  array<int|string, array>  $stage  @param  string[]  $failed  Workshop IDs */
@@ -64,6 +69,9 @@ final class Report
     {
         [, , $path, $size, , $good, $loader, $name, $version, $length, $info] = $row;
         try {
+            if (max(strlen($loader), strlen($name), strlen($version)) > self::TEXT) {
+                throw new RuntimeException('Text too long');
+            }
             $data = base64_decode($info, true);
             if ((int) $length !== strlen($data)) {
                 $data = @gzinflate($data, 4194304);
@@ -113,6 +121,9 @@ final class Report
                 case 'modReferences':
                 case 'weakReferences':
                     while (($entry = $text()) !== '') {
+                        if (strlen($entry) > self::TEXT || count($lists['refs']) + count($lists['weak']) >= self::ENTRIES) {
+                            throw new RuntimeException('Too many references');
+                        }
                         [$name, $version] = explode('@', $entry, 2) + [1 => null];
                         if ($tag === 'modReferences') {
                             $lists['refs'][$name] = $version;
@@ -126,7 +137,7 @@ final class Report
                     break;
                 case 'displayName':
                     // Colours and items in chat notation, for example [c/FF0000:Name].
-                    $title = trim(preg_replace(['~\[c/[0-9a-f]+:([^\]]*)\]~i', '~\[i[^\]]*\]~i'], ['$1', ''], mb_scrub($text())));
+                    $title = trim(preg_replace(['~\[c/[0-9a-f]+:([^\]]*)\]~i', '~\[i[^\]]*\]~i'], ['$1', ''], mb_scrub(mb_strcut($text(), 0, self::TEXT))));
                     break;
                 case 'author':
                 case 'version':

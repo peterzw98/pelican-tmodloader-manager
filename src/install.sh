@@ -11,6 +11,8 @@ if [ -L "$work" ] || [ -L "$stage" ]; then
     exit 1
 fi
 mkdir -p "$stage" || exit 1
+# The server can write here too. A link would lead SteamCMD, which runs as root, to other files.
+find "$stage" -type l -delete
 rm -rf "$work/report" "$work/report.new"
 : > /tmp/loaded
 if [ ${#ids[@]} -gt 0 ]; then

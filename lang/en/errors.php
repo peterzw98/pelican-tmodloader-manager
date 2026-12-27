@@ -35,5 +35,7 @@ return [
     'space' => 'Not enough disk space: :needed MB needed, :free MB free.',
     'startup' => 'The startup command uses other mod folders than the egg.',
     'steam_key' => 'Steam refuses the configured key.',
+    'steam_limit' => 'You have sent very many requests to Steam. Please try again in an hour.',
+    'technical' => 'A technical error occurred. Details are in the log of the panel.',
     'unavailable' => 'This mod does not exist in the tModLoader Workshop or is no longer available: :id.',
 ];
