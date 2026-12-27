@@ -312,6 +312,8 @@ Am 27.12.2026 mit einem eigenen Panel 1.0.1 und eigenem Wings 1.0.0 in der Test-
 | Queue-Worker hart beendet, während geladen wird | Auftrag läuft weiter |
 | Wings hart neu gestartet, während geladen wird | Auftrag wird nach einer Minute anhand des vollständigen Berichts fertig |
 | Plugin abgeschaltet, alter Worker läuft noch | Auftrag bricht ab, bevor Wings etwas installiert |
+| Neuinstallation, während Mods laden | Änderung bricht ohne Tausch ab. Wings lehnt die Neuinstallation ab, das Panel zeigt sie als fehlgeschlagen. Ein zweiter Versuch klappt. |
+| Sperre aufheben | Server startet wieder, neue Änderungen gehen |
 | Normale Neuinstallation | Bekommt das Skript des Eggs, Mods bleiben erhalten |
 | Zusammen mit `minecraft-manager` 1.0.1 | Beide geladen, Startsperre wirkt |
 | Sammlungen | Drei echte mit 23 bis 115 Einträgen richtig aufgelöst, aber nicht installiert |

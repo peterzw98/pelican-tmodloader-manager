@@ -116,7 +116,7 @@ return [
         'done' => 'Done',
         'reverted' => 'Failed, previous state restored',
         'released' => 'Lock released',
-        'blocked' => 'Undoing failed, server locked',
+        'blocked' => 'Server locked',
         'failed' => 'Failed, nothing changed',
     ],
     'notifications' => [

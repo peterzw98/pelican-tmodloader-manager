@@ -26,7 +26,7 @@ Die Seite nutzt Tabellen und Dialoge des Panels und liegt auf Deutsch und Englis
 | `TMM_EGGS` | UUIDs der Eggs, mit Komma getrennt. Standard ist das [tModLoader-Egg](https://github.com/pelican-eggs/games-standalone/tree/main/terraria/tmodloader) von Pelican. |
 | `QUEUE_CONNECTION` | Muss `database` sein. |
 
-**Backups:** Gibt es schon eine Welt, ist vor Updates, Entfernen, Deaktivieren, Zurücknehmen und Listen ein Backup Pflicht. Pelican legt Server ohne Angabe aber mit einem Backup-Limit von 0 an. Dann läuft die Änderung **ohne** Backup, der Dialog weist darauf hin. Sind alle Plätze belegt oder gab es schon zwei Backups in zehn Minuten (Standard von Pelican), bricht die Änderung vorher ab.
+**Backups:** Gibt es schon eine Welt, ist vor Updates, Entfernen, Deaktivieren, Zurücknehmen und Listen ein Backup Pflicht. Pelican legt Server ohne Angabe aber mit einem Backup-Limit von 0 an. Dann läuft die Änderung **ohne** Backup, der Dialog weist darauf hin. Sind alle Plätze belegt oder gab es schon zwei Backups in zehn Minuten (Standard von Pelican), bricht die Änderung vorher ab. Backups enthalten auch die Mods, bei großen Listen also mehrere Gigabyte.
 
 ## Liste hochladen
 
@@ -38,6 +38,10 @@ Am besten die `install.txt`. Im Spiel: Workshop → Mod Packs → „Save Enable
 - Geladen wird immer die aktuelle Fassung aus dem Workshop.
 
 Eigene `.tmod`-Dateien kommen über den Dateimanager nach `mods/`. Danach auf der Seite **Mods einlesen** wählen.
+
+## Vorhandene Mods
+
+Workshop-Mods und `.tmod`-Dateien, die schon auf dem Server liegen, erscheinen sofort als „Nicht eingelesen“. **Mods einlesen** liest Name, Version und Abhängigkeiten, ohne etwas neu zu laden. Ein laufender Server wird dafür gestoppt. Von Hand hochgeladene Dateien ordnet das Plugin keinem Workshop-Eintrag zu. Steht dieselbe Mod in einer Liste, lädt es sie zusätzlich aus dem Workshop.
 
 ## Verhalten
 

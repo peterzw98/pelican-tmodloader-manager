@@ -116,7 +116,7 @@ return [
         'done' => 'Fertig',
         'reverted' => 'Fehlgeschlagen, alter Stand wiederhergestellt',
         'released' => 'Sperre aufgehoben',
-        'blocked' => 'Zurücksetzen fehlgeschlagen, Server gesperrt',
+        'blocked' => 'Server gesperrt',
         'failed' => 'Fehlgeschlagen, nichts geändert',
     ],
     'notifications' => [
