@@ -14,11 +14,11 @@ Die Seite nutzt Tabellen und Dialoge des Panels und liegt auf Deutsch und Englis
 
 ## Installation
 
-1. Mit `git archive --format=zip --prefix=tmodloader-manager/ -o tmodloader-manager.zip HEAD` ein ZIP erzeugen und im Pluginmanager importieren, oder `plugin.json`, `config`, `database`, `lang` und `src` nach `plugins/tmodloader-manager` kopieren. Die Dateien müssen dem Benutzer des Webservers gehören.
-2. Im Panelverzeichnis `php artisan p:plugin:install tmodloader-manager` ausführen.
+1. Im Adminbereich unter Plugins „Von URL importieren“ wählen und `https://github.com/peterzw98/pelican-tmodloader-manager/archive/refs/heads/main.zip` eintragen. Alternativ `plugin.json`, `config`, `database`, `lang` und `src` nach `plugins/tmodloader-manager` kopieren. Die Dateien müssen dem Benutzer des Webservers gehören.
+2. Beim Plugin auf „Installieren“ klicken oder im Panelverzeichnis `php artisan p:plugin:install tmodloader-manager` ausführen.
 3. Den Steam-Schlüssel in der Umgebung des Panels setzen, dann den Konfigurationscache leeren.
 
-**Update:** Dateien ersetzen und Schritt 2 wiederholen. Vorher müssen laufende Änderungen abgeschlossen sein.
+**Update:** Dieselbe Adresse noch einmal importieren, Pelican installiert die neue Version dann selbst. Wer Dateien kopiert, wiederholt Schritt 2. Vorher müssen laufende Änderungen abgeschlossen sein.
 
 | Variable | Bedeutung |
 |---|---|
