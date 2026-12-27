@@ -1,0 +1,15 @@
+{
+    "id": "tmodloader-manager",
+    "name": "tModLoader Manager",
+    "author": "tModLoader Manager Contributors",
+    "version": "0.1.0",
+    "description": "Mods aus dem Steam Workshop für tModLoader-Server verwalten",
+    "category": "plugin",
+    "namespace": "TmodLoaderManager",
+    "class": "TmodLoaderManagerPlugin",
+    "panels": [
+        "server"
+    ],
+    "panel_version": "1.0.1",
+    "api_version": 1
+}
