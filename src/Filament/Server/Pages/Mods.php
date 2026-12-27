@@ -86,6 +86,7 @@ class Mods extends Page implements HasTable
             config('queue.default') !== 'database' => self::text('read_only.setup'),
             !Operations::standard($this->server()) => self::text('read_only.startup'),
             !$this->writable() => self::text('read_only.permission'),
+            $this->state()['active'] === null => Problem::text(['key' => 'active_invalid', 'replace' => []]),
             default => null,
         };
     }
@@ -226,7 +227,7 @@ class Mods extends Page implements HasTable
         $entries = [];
         foreach ($state['mods'] as $key => $mod) {
             $manual = str_starts_with((string) $key, 'mods/');
-            $active = in_array($mod['name'], $state['active'], true);
+            $active = in_array($mod['name'], $state['active'] ?? [], true);
             $entries["mod-$key"] = [
                 'key' => (string) $key, 'id' => $manual ? null : (string) $key, 'known' => true, 'active' => $active,
                 'title' => $state['details'][$key]['title'] ?? $mod['title'] ?? $mod['name'] ?? (string) $key,

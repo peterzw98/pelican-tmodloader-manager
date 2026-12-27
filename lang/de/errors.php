@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'active_invalid' => 'Die Datei mods/enabled.json auf dem Server ist ungültig. Berichtige oder lösche sie im Dateimanager. Ohne die Datei sind alle Mods aus.',
     'backup_failed' => 'Das Backup ist fehlgeschlagen.',
     'backup_slots' => 'Es ist kein Platz für ein weiteres Backup. Lösche ein altes Backup oder erhöhe das Limit.',
     'backup_throttled' => 'Es wurden gerade erst mehrere Backups erstellt. Bitte einige Minuten warten.',

@@ -35,8 +35,9 @@ final class Plan
         foreach ($change['disable'] ?? [] as $key) {
             $result = array_diff($result, [$after[$key]['name'] ?? null]);
         }
-        // tModLoader drops names without a mod itself. Dropping them here keeps a mod inactive when it is added again later.
-        $result = array_values(array_unique(array_intersect($result, $installed)));
+        // Dropping the names of removed mods keeps them inactive when they are added again later. Other names without a known mod stay,
+        // because their file may just not be readable for this plugin. tModLoader drops them itself if there is none.
+        $result = array_values(array_unique(array_diff($result, array_diff(array_column($before, 'name'), $installed))));
         // Faults that existed before must not keep the user from changing something else.
         foreach (array_diff_key(self::faults($after, $result, $loader), self::faults($before, $active, $loader)) as $fault) {
             throw new Problem(...$fault);

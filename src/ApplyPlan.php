@@ -198,6 +198,10 @@ final class ApplyPlan implements ShouldQueue
         }
         $state = Operations::state($server, $disk);
         $content = $disk->read(Disk::ACTIVE, 1048576);
+        if (!$report && !isset($plan['undo']) && $state['unknown']) {
+            // A file was replaced after the dialog.
+            throw new Problem('outdated');
+        }
         $plan['loader'] = $report->loader ?? $state['loader'];
         $plan['before'] = $report ? array_map(function ($mod) use ($state) {
             // The record of Steam on the server is not updated by this plugin, so its own one is more exact.
@@ -216,7 +220,7 @@ final class ApplyPlan implements ShouldQueue
                 $mod = $report->stage[$id] ?? throw new Problem('download', ['names' => $item['title']]);
                 $after[$id] = ['title' => $item['title'], 'updated' => $item['updated']] + $mod;
             }
-            $active = Disk::active($content);
+            $active = Disk::active($content) ?? throw new Problem('active_invalid');
             $result = Plan::resolve($plan['before'], $after, $active, $plan['change'], $plan['loader'] ?? throw new Problem('scan_first'));
             foreach ($result['client'] as $name) {
                 $plan['notes'][] = ['client', ['name' => $name]];

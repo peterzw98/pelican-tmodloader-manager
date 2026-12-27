@@ -73,12 +73,13 @@ final class Disk
     /** Active mods. The server writes this file again at each start. */
     public const ACTIVE = 'mods/enabled.json';
 
-    /** @return string[] */
-    public static function active(?string $content): array
+    /** @return ?string[] Null if the file cannot be read. Taking it for empty would switch off all mods. */
+    public static function active(?string $content): ?array
     {
-        $names = json_decode($content ?? '', true, 4);
+        $content = trim(preg_replace('/\A\xEF\xBB\xBF/', '', $content ?? ''));
+        $names = $content === '' ? [] : json_decode($content, true, 4);
 
-        return is_array($names) ? array_values(array_filter($names, is_string(...))) : [];
+        return is_array($names) && array_is_list($names) && array_filter($names, is_string(...)) === $names ? $names : null;
     }
 
     public function writeActive(?string $content): void

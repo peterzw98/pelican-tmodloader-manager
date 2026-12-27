@@ -25,6 +25,9 @@ final class Preview
         Operations::guard($server, $user, $this->plan);
         $this->disk = new Disk($server);
         $this->state = Operations::state($server, $this->disk);
+        if ($this->state['active'] === null) {
+            throw new Problem('active_invalid');
+        }
         $this->plan += ['base' => $this->state['last']?->id, 'before' => $this->state['mods']];
     }
 
@@ -37,7 +40,8 @@ final class Preview
     /** @param  string[]  $ids  Workshop IDs, may contain collections */
     public function add(array $ids): array
     {
-        $found = $this->collect(Workshop::expand($ids), count($ids) === 1);
+        $ids = Workshop::expand($ids);
+        $found = $this->collect($ids, count($ids) === 1);
         if (!$found['load'] && !array_diff(array_map(fn ($id) => $this->state['mods'][$id]['name'] ?? null, $found['enable']), $this->state['active'])) {
             throw new Problem('nothing');
         }
@@ -95,7 +99,7 @@ final class Preview
         if (!$ids) {
             throw new Problem('nothing');
         }
-        $found = $this->collect(array_map(strval(...), $ids), true);
+        $found = $this->collect(array_map(strval(...), $ids), $id !== null);
         $active = array_filter($ids, fn ($id) => in_array($this->state['mods'][$id]['name'] ?? null, $this->state['active'], true));
 
         // Mods that a new version needs in addition are only switched on together with a mod that is active.
@@ -109,7 +113,9 @@ final class Preview
         $mods = array_filter($mods, fn ($key) => !str_starts_with((string) $key, 'mods/'), ARRAY_FILTER_USE_KEY);
         $details = Workshop::details(array_map(strval(...), array_keys($mods)));
 
-        return array_filter($mods, fn ($mod, $key) => ($details[$key]['updated'] ?? 0) > $mod['updated'], ARRAY_FILTER_USE_BOTH);
+        // The server does not load client mods, so their updates do not matter.
+        return array_filter($mods, fn ($mod, $key) => $mod['side'] !== 'Client' && !($details[$key]['client'] ?? false)
+            && ($details[$key]['updated'] ?? 0) > $mod['updated'], ARRAY_FILTER_USE_BOTH);
     }
 
     public function toggle(string $key, bool $active): array
@@ -133,7 +139,11 @@ final class Preview
         if (!$last || !self::reversible($last->plan)) {
             throw new Problem('nothing');
         }
-        $this->plan['undo'] = ['moves' => Plan::reverse($last->plan['moves']), 'active' => $last->plan['activeBefore'], 'after' => $last->plan['before']];
+        $moves = Plan::reverse($last->plan['moves']);
+        // Mods that were replaced by hand meanwhile stay unknown, unless the old folder comes back.
+        $back = array_column(array_merge(...$moves), 'to');
+        $after = array_filter($last->plan['before'], fn ($key) => !in_array($key, $this->state['unknown'], true) || in_array(Plan::path($key), $back, true), ARRAY_FILTER_USE_KEY);
+        $this->plan['undo'] = ['moves' => $moves, 'active' => $last->plan['activeBefore'], 'after' => $after];
 
         return $this->finish([], true);
     }
@@ -214,9 +224,8 @@ final class Preview
     private function finish(array $parts, bool $risky): array
     {
         $plan = $this->plan + $parts + ['load' => [], 'remove' => [], 'change' => [], 'notes' => []];
-        // Downloads need the script, and it also reads mods that are not known yet.
-        $plan['scan'] = ($parts['scan'] ?? false) || $plan['load'] || (($plan['change']['exclusive'] ?? false) && $this->state['unknown'])
-            || array_intersect(array_map(strval(...), $this->state['unknown']), $plan['change']['enable'] ?? []);
+        // Downloads need the script, and it also reads mods that are not known yet. Without them the result could not be checked.
+        $plan['scan'] = ($parts['scan'] ?? false) || $plan['load'] || ($this->state['unknown'] && !isset($plan['undo']));
         $plan['risky'] = $risky && $this->disk->hasWorld();
         $this->space(array_sum(array_column($plan['load'], 'size')));
 
@@ -229,6 +238,8 @@ final class Preview
         } elseif ($plan['change']['exclusive'] ?? false) {
             $names = $plan['change']['names'] ?? array_map(fn ($id) => $plan['before'][$id]['name'] ?? null, $plan['change']['enable']);
             $plan['off'] = array_values(array_diff(array_intersect($this->state['active'], array_column($plan['before'], 'name')), Plan::needed($plan['before'], array_values(array_filter($names)))));
+        } else {
+            $plan['off'] = array_map(fn ($key) => $plan['before'][$key]['name'], $plan['change']['disable'] ?? []);
         }
 
         return $plan;

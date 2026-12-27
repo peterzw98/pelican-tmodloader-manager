@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'active_invalid' => 'The file mods/enabled.json on the server is invalid. Correct or delete it in the file manager. Without the file all mods are off.',
     'backup_failed' => 'The backup failed.',
     'backup_slots' => 'There is no room for another backup. Delete an old one or raise the limit.',
     'backup_throttled' => 'Several backups were created just now. Please wait a few minutes.',

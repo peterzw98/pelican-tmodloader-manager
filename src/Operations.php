@@ -98,7 +98,7 @@ final class Operations
     /**
      * Compares the last record with the files that are really there.
      *
-     * @return array{loader: ?string, mods: array<int|string, array>, unknown: array<int, int|string>, active: string[], last: ?object}
+     * @return array{loader: ?string, mods: array<int|string, array>, unknown: array<int, int|string>, active: ?string[], last: ?object}
      */
     public static function state(Server $server, Disk $disk): array
     {
