@@ -2,9 +2,11 @@
     "id": "tmodloader-manager",
     "name": "tModLoader Manager",
     "author": "peterzw98",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "description": "Mods aus dem Steam Workshop für tModLoader-Server verwalten",
     "category": "plugin",
+    "url": "https://github.com/peterzw98/pelican-tmodloader-manager",
+    "update_url": "https://raw.githubusercontent.com/peterzw98/pelican-tmodloader-manager/main/update.json",
     "namespace": "TmodLoaderManager",
     "class": "TmodLoaderManagerPlugin",
     "panels": [

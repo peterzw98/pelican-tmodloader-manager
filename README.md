@@ -10,7 +10,7 @@ Plugin für das [Pelican Panel](https://pelican.dev). Server mit dem tModLoader-
 
 Die Seite nutzt Tabellen und Dialoge des Panels und liegt auf Deutsch und Englisch vor.
 
-**Version 1.0.2** für Pelican 1.0.1 und Wings 1.0.0. Was geprüft ist und warum es so gebaut ist, steht im [Plan](PLAN.md).
+**Version 1.0.3** für Pelican 1.0.1 und Wings 1.0.0. Was geprüft ist und warum es so gebaut ist, steht im [Plan](PLAN.md).
 
 ## Installation
 
@@ -18,7 +18,7 @@ Die Seite nutzt Tabellen und Dialoge des Panels und liegt auf Deutsch und Englis
 2. Beim Plugin auf „Installieren“ klicken oder im Panelverzeichnis `php artisan p:plugin:install tmodloader-manager` ausführen.
 3. Den Steam-Schlüssel über das Zahnrad beim Plugin eintragen.
 
-**Update:** Dieselbe Adresse noch einmal importieren, Pelican installiert die neue Version dann selbst. Wer Dateien kopiert, wiederholt Schritt 2. Vorher müssen laufende Änderungen abgeschlossen sein.
+**Update:** Gibt es eine neue Version, zeigt die Plugin-Liste das an. In den drei Punkten beim Plugin „Aktualisieren“ wählen. Dieselbe Adresse noch einmal zu importieren geht auch. Wer Dateien kopiert, wiederholt Schritt 2. Vorher müssen laufende Änderungen abgeschlossen sein.
 
 | Variable | Bedeutung |
 |---|---|

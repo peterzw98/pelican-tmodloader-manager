@@ -117,3 +117,6 @@ $content = 'steamapps/workshop/content/1281930';
 check($moves === [[['from' => "$content/1", 'to' => '.tmodloader-manager/previous/1'], ['from' => 'mods/a.tmod', 'to' => '.tmodloader-manager/previous/mods/a.tmod']],
     [['from' => ".tmodloader-manager/stage/$content/1", 'to' => "$content/1"], ['from' => ".tmodloader-manager/stage/$content/5", 'to' => "$content/5"]]], 'old folders leave before new ones arrive');
 check(Plan::reverse(Plan::reverse($moves)) === $moves && Plan::reverse($moves)[0][0]['from'] === "$content/1", 'renames backwards');
+
+[$manifest, $update] = array_map(fn ($file) => json_decode(file_get_contents(dirname(__DIR__)."/$file.json"), true), ['plugin', 'update']);
+check($update['*']['version'] === $manifest['version'], 'the update button offers this version');
