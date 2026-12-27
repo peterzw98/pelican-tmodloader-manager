@@ -3,6 +3,7 @@
 namespace TmodLoaderManager\Filament\Server\Pages;
 
 use App\Enums\{SubuserPermission, TablerIcon};
+use App\Filament\Server\Pages\Console;
 use App\Models\Server;
 use App\Traits\Filament\BlockAccessInConflict;
 use Closure;
@@ -56,13 +57,28 @@ class Mods extends Page implements HasTable
 
     private bool $unreachable = false;
 
+    private ?string $refusal = null;
+
     public static function canAccess(): bool
     {
         $server = Filament::getTenant();
         $user = auth()->user();
 
         return $server instanceof Server && $user && $user->canAccessTenant($server) && Operations::supported($server)
-            && $user->can(SubuserPermission::FileRead, $server) && static::accessibleOutsideConflict();
+            && $user->can(SubuserPermission::FileRead, $server) && (static::accessibleOutsideConflict() || Operations::recoverable($server));
+    }
+
+    /** The page may close while it is open, for example once an interrupted change is taken back on a server whose installation failed. */
+    public function hydrate(): void
+    {
+        $this->leave();
+    }
+
+    private function leave(): void
+    {
+        if (!static::canAccess()) {
+            $this->redirect(Console::getUrl());
+        }
     }
 
     public static function getNavigationLabel(): string
@@ -84,6 +100,7 @@ class Mods extends Page implements HasTable
     {
         return match (true) {
             config('queue.default') !== 'database' => self::text('read_only.setup'),
+            $this->server()->isInConflictState() => self::text('read_only.conflict'),
             !Operations::standard($this->server()) => self::text('read_only.startup'),
             !$this->writable() => self::text('read_only.permission'),
             $this->state()['active'] === null => Problem::text(['key' => 'active_invalid', 'replace' => []]),
@@ -256,7 +273,8 @@ class Mods extends Page implements HasTable
             try {
                 $result = Workshop::search($search, $this->getTableFilterState('sort')['value'] ?? 'popular', $page, self::PER_PAGE);
             } catch (Problem $e) {
-                $this->fail($e->getMessage(), 'warning');
+                $this->unreachable = true;
+                $this->refusal = $e->getMessage();
             } catch (Throwable $e) {
                 $this->unreachable = true;
                 report($e);
@@ -351,7 +369,8 @@ class Mods extends Page implements HasTable
                     ->visible(fn (array $record) => $installed() && $record['known']),
             ])
             ->emptyStateIcon(TablerIcon::Packages)
-            ->emptyStateHeading(fn () => self::text('empty.'.($this->unreachable ? 'unreachable' : ($workshop() ? 'results' : 'installed'))));
+            ->emptyStateHeading(fn () => self::text('empty.'.($this->unreachable ? 'unreachable' : ($workshop() ? 'results' : 'installed'))))
+            ->emptyStateDescription(fn () => $this->refusal);
     }
 
     private static function size(int $bytes): string
@@ -369,7 +388,7 @@ class Mods extends Page implements HasTable
                 ->icon(TablerIcon::Refresh)
                 ->color('warning')
                 ->visible(fn () => $this->operation() !== null && Operations::retryable($this->operation()))
-                ->authorize(fn () => $this->writable())
+                ->authorize(fn () => Operations::mayRecover($this->server(), auth()->user()))
                 ->action(function () {
                     (new ApplyPlan($this->operation()->id))->retry($this->server());
                     $this->reload();
@@ -379,7 +398,7 @@ class Mods extends Page implements HasTable
                 ->icon(TablerIcon::LockOpen)
                 ->color('danger')
                 ->visible($stuck)
-                ->authorize(fn () => $this->writable())
+                ->authorize(fn () => Operations::mayRecover($this->server(), auth()->user()))
                 ->requiresConfirmation()
                 ->modalDescription(self::text('modals.release'))
                 ->action(function () {
@@ -389,6 +408,7 @@ class Mods extends Page implements HasTable
                         $this->fail($e->getMessage(), 'warning');
                     }
                     $this->reload();
+                    $this->leave();
                 }),
             $this->changeAction('scan', fn () => $this->preview('scan')->scan())
                 ->icon(TablerIcon::FileSearch)
@@ -572,7 +592,7 @@ class Mods extends Page implements HasTable
             $lines[] = self::text(isset($plan['before'][$id]) ? 'changes.update' : 'changes.add', ['name' => $item['title'], 'size' => self::size($item['size'])]);
         }
         foreach (isset($plan['on']) ? [] : array_diff($plan['change']['enable'] ?? [], array_map(strval(...), array_keys($plan['load']))) as $key) {
-            if (!in_array($plan['before'][$key]['name'] ?? null, $this->state()['active'], true)) {
+            if (!in_array($plan['before'][$key]['name'] ?? null, $this->state()['active'] ?? [], true)) {
                 $lines[] = self::text('changes.enable', ['name' => $title($key)]);
             }
         }

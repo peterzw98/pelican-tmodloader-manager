@@ -12,6 +12,7 @@ return [
     ],
     'read_only' => [
         'setup' => 'Nur Ansicht: Das Panel braucht die Warteschlange „database“.',
+        'conflict' => 'Der Server wird gerade installiert oder die Installation ist gescheitert. Hier lässt sich nur die Sperre lösen.',
         'startup' => 'Nur Ansicht: Der Startbefehl nutzt andere Mod-Ordner als das Egg.',
         'permission' => 'Nur Ansicht: Zum Ändern fehlen Rechte für Dateien, Backups oder Mods.',
     ],
@@ -103,6 +104,7 @@ return [
     'notes' => [
         'client' => 'Übersprungen, läuft nur bei Spielern: :name.',
         'absent' => 'Nicht gefunden: :name. Selbst gebaute Mods als .tmod in den Ordner mods hochladen.',
+        'unmatched' => 'Nicht zugeordnet: :name. Das ist eine der übersprungenen Mods oder eine, die im Workshop fehlt.',
         'ambiguous' => 'Mehrere Treffer für :name. Bitte über den Link hinzufügen.',
         'kept' => 'Dateien aus einer abgebrochenen Änderung liegen noch in :folder.',
         'unavailable' => 'Im Workshop nicht mehr verfügbar: :id.',

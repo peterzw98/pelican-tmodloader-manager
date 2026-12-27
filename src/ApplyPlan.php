@@ -39,7 +39,10 @@ final class ApplyPlan implements ShouldQueue
 
     private function phase(string $state, array $plan): void
     {
-        $this->row()->update(['state' => $state, 'updated_at' => now(), 'plan' => json_encode($plan, JSON_THROW_ON_ERROR)]);
+        if (!$this->row()->update(['state' => $state, 'updated_at' => now(), 'plan' => json_encode($plan, JSON_THROW_ON_ERROR)])) {
+            // Without the lock nothing may be exchanged any more.
+            throw new RuntimeException('The lock was released meanwhile');
+        }
     }
 
     private function later(int $seconds = 0): void
@@ -97,7 +100,8 @@ final class ApplyPlan implements ShouldQueue
             throw new Problem('running');
         }
         $plan['stopped'] = true;
-        $plan['until'] = time() + 300;
+        // Wings kills the server after ten minutes. Until then it would discard a command to start it again.
+        $plan['until'] = time() + 660;
         $this->phase('stopping', $plan);
         app(DaemonServerRepository::class)->setServer($server)->power('stop')->throw();
         $this->later(3);
@@ -173,7 +177,7 @@ final class ApplyPlan implements ShouldQueue
     {
         $server = $this->recheck($plan);
         $disk = new Disk($server);
-        $text = $disk->read(InstallScript::FOLDER.'/report', 33554432);
+        $text = $disk->read(InstallScript::FOLDER.'/report', Report::SIZE);
         $report = $text === null ? null : Report::parse($text, $plan['nonce']);
         if ($report && !isset($plan['ready'])) {
             $plan['ready'] = time();
@@ -226,9 +230,8 @@ final class ApplyPlan implements ShouldQueue
                 $plan['notes'][] = ['client', ['name' => $name]];
             }
             $noted = array_column(array_column($plan['notes'], 1), 'name');
-            $absent = array_diff($result['absent'], $noted);
-            foreach (count($absent) > ($plan['unnamed'] ?? 0) ? $absent : [] as $name) {
-                $plan['notes'][] = ['absent', ['name' => $name]];
+            foreach (array_diff($result['absent'], $noted) as $name) {
+                $plan['notes'][] = [($plan['unnamed'] ?? false) ? 'unmatched' : 'absent', ['name' => $name]];
             }
             $plan['after'] = $after;
             $plan['moves'] = Plan::moves($plan['before'], array_map(strval(...), array_keys($plan['load'])), $plan['remove']);
@@ -276,20 +279,22 @@ final class ApplyPlan implements ShouldQueue
         });
     }
 
-    /** After an interrupted change that was released, "previous" may hold the only copy of a mod that was uploaded by hand. */
+    /**
+     * After an interrupted change that was released, "previous" may hold the only copy of a mod that was uploaded by hand.
+     * The change stays "released" until that folder was put aside, no matter how many other changes come in between.
+     */
     private function clear(Disk $disk, array $plan): array
     {
         $previous = InstallScript::FOLDER.'/previous';
-        $last = DB::table('tmm_operations')->where('server', $plan['server'])->where('id', '<', $this->operation)
-            ->whereIn('state', ['done', 'reverted', 'released'])->latest('id')->first();
-        if ($last?->state !== 'released' || !$disk->exists($previous)) {
-            $disk->delete($previous);
-
-            return $plan;
+        $released = DB::table('tmm_operations')->where('server', $plan['server'])->where('state', 'released');
+        $id = (clone $released)->max('id');
+        if ($id && $disk->exists($previous)) {
+            $kept = InstallScript::FOLDER."/kept-$id";
+            $disk->move([[['from' => $previous, 'to' => $kept]]]);
+            $plan['notes'][] = ['kept', ['folder' => $kept]];
         }
-        $kept = InstallScript::FOLDER."/kept-$last->id";
-        $disk->move([[['from' => $previous, 'to' => $kept]]]);
-        $plan['notes'][] = ['kept', ['folder' => $kept]];
+        $released->update(['state' => 'settled']);
+        $disk->delete($previous);
 
         return $plan;
     }

@@ -2,7 +2,7 @@
 
 namespace TmodLoaderManager;
 
-use App\Enums\{ContainerStatus, SubuserPermission};
+use App\Enums\{ContainerStatus, ServerState, SubuserPermission};
 use App\Models\{Server, User};
 use App\Repositories\Daemon\DaemonServerRepository;
 use Illuminate\Support\Facades\{Context, DB};
@@ -28,11 +28,25 @@ final class Operations
 
     public static function permitted(Server $server, User $user): bool
     {
-        if (!$user->canAccessTenant($server) || config('queue.default') !== 'database' || !self::supported($server) || $server->isInConflictState()) {
-            return false;
-        }
+        return !$server->isInConflictState() && self::entitled($server, $user);
+    }
 
-        return self::can($server, $user, self::PERMISSIONS);
+    /** Taking back or releasing an interrupted change. Must also work if the server itself is in a state that allows nothing else. */
+    public static function mayRecover(Server $server, User $user): bool
+    {
+        return (!$server->isInConflictState() || self::recoverable($server)) && self::entitled($server, $user);
+    }
+
+    /** A running or failed installation must not hide the way out of an interrupted change. */
+    public static function recoverable(Server $server): bool
+    {
+        return in_array($server->status, [ServerState::Installing, ServerState::InstallFailed, ServerState::ReinstallFailed], true)
+            && !$server->node->isUnderMaintenance() && $server->transfer === null && self::active($server->uuid);
+    }
+
+    private static function entitled(Server $server, User $user): bool
+    {
+        return $user->canAccessTenant($server) && config('queue.default') === 'database' && self::supported($server) && self::can($server, $user, self::PERMISSIONS);
     }
 
     public static function can(Server $server, User $user, array $permissions): bool
@@ -150,7 +164,7 @@ final class Operations
     {
         return $row->active && ($row->state === 'blocked' || now()->subMinutes(45)->gt($row->updated_at)
             // Wings forgets the script when it restarts. Nothing was exchanged yet, so giving up is safe.
-            || ($row->state === 'loading' && now()->subMinutes(30)->gt($row->created_at)));
+            || ($row->state === 'loading' && $row->confirmed_at && now()->subMinutes(30)->gt($row->confirmed_at)));
     }
 
     /** The same limits as in the panel, checked before the server is stopped. */
@@ -174,12 +188,14 @@ final class Operations
     /** Ends an interrupted change and leaves the files as they are. */
     public static function release(Server $server, User $user, int $operation): void
     {
-        abort_unless(self::permitted($server, $user), 403);
+        abort_unless(self::mayRecover($server, $user), 403);
         $row = DB::table('tmm_operations')->where('id', $operation)->where('active', $server->uuid)->first();
         if (!$row || !self::stuck($row)) {
             throw new Problem('not_stuck');
         }
-        DB::table('tmm_operations')->where('id', $row->id)->where('state', $row->state)->update(['active' => null, 'state' => 'released', 'updated_at' => now()]);
+        if (!DB::table('tmm_operations')->where('id', $row->id)->where('state', $row->state)->whereNotNull('active')->update(['active' => null, 'state' => 'released', 'updated_at' => now()])) {
+            throw new Problem('not_stuck');
+        }
         self::unlock($server);
     }
 

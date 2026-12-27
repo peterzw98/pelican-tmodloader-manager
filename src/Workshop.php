@@ -16,6 +16,9 @@ final class Workshop
     /** Requests with the key for each user and hour. Steam allows 100,000 a day for the whole panel. */
     private const QUOTA = 1000;
 
+    /** For all users together in one day */
+    private const TOTAL = 90000;
+
     private const SORT = ['popular' => 9, 'updated' => 21, 'text' => 12];
 
     public static function searchable(): bool
@@ -101,7 +104,11 @@ final class Workshop
         if (RateLimiter::attempts($key) + $requests > self::QUOTA) {
             throw new Problem('steam_limit');
         }
+        if (RateLimiter::attempts('tmm:steam') + $requests > self::TOTAL) {
+            throw new Problem('steam_total');
+        }
         RateLimiter::increment($key, 3600, $requests);
+        RateLimiter::increment('tmm:steam', 86400, $requests);
     }
 
     /**
@@ -119,7 +126,7 @@ final class Workshop
             foreach (array_chunk(array_map(strval(...), array_keys($open)), 100) as $chunk) {
                 $response = self::send(fn () => Http::connectTimeout(5)->timeout(20)->asForm()->post(self::API.'ISteamRemoteStorage/GetCollectionDetails/v1/',
                     ['collectioncount' => count($chunk), 'publishedfileids' => $chunk]))->throw();
-                $collections = array_column($response->json('response.collectiondetails') ?? [], null, 'publishedfileid');
+                $collections = array_column($response->json('response.collectiondetails') ?? throw new RuntimeException('Unexpected answer of Steam'), null, 'publishedfileid');
                 foreach ($chunk as $id) {
                     if ((int) ($collections[$id]['result'] ?? 0) !== 1) {
                         $result[$id] = true;
@@ -228,7 +235,9 @@ final class Workshop
 
     private static function items(Response $response): array
     {
-        $items = $response->throw()->json('response.publishedfiledetails') ?? [];
+        $answer = $response->throw()->json('response');
+        // A search without a match only contains the number.
+        $items = $answer['publishedfiledetails'] ?? (isset($answer['total']) ? [] : null);
 
         return is_array($items) ? $items : throw new RuntimeException('Unexpected answer of Steam');
     }

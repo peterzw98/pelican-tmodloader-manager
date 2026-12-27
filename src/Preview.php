@@ -65,7 +65,7 @@ final class Preview
         $names = $names === null ? null : array_values(array_diff($names, $found['skipped']));
 
         return $this->finish(['load' => $found['load'], 'notes' => [...$notes, ...$found['notes']],
-            'unnamed' => count(array_keys($found['skipped'], null, true)), 'change' => ['enable' => $found['enable'], 'exclusive' => true] + ($names === null ? [] : ['names' => [...$names, ...$found['added']]])], true);
+            'unnamed' => in_array(null, $found['skipped'], true), 'change' => ['enable' => $found['enable'], 'exclusive' => true] + ($names === null ? [] : ['names' => [...$names, ...$found['added']]])], true);
     }
 
     /** Workshop IDs for a list that only contains names. */
@@ -221,7 +221,8 @@ final class Preview
             }
         }
         if (!$enable) {
-            throw new Problem('nothing');
+            $reasons = array_map(fn ($note) => trans('tmodloader-manager::strings.notes.'.$note[0], $note[1]), $notes);
+            throw $reasons ? new Problem('skipped', ['reasons' => implode(' ', array_slice($reasons, 0, 5)).(count($reasons) > 5 ? ' …' : '')]) : new Problem('nothing');
         }
 
         return compact('load', 'enable', 'added', 'skipped', 'notes');

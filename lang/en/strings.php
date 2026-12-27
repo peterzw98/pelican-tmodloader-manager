@@ -12,6 +12,7 @@ return [
     ],
     'read_only' => [
         'setup' => 'View only: the panel needs the “database” queue.',
+        'conflict' => 'The server is being installed or its installation failed. Only the lock can be ended here.',
         'startup' => 'View only: the startup command uses other mod folders than the egg.',
         'permission' => 'View only: you lack permissions for files, backups or mods.',
     ],
@@ -103,6 +104,7 @@ return [
     'notes' => [
         'client' => 'Skipped, only runs for players: :name.',
         'absent' => 'Not found: :name. Upload mods you built yourself as .tmod to the folder mods.',
+        'unmatched' => 'Not matched: :name. This is one of the skipped mods, or one that is missing in the Workshop.',
         'ambiguous' => 'Several matches for :name. Please add it with its link.',
         'kept' => 'Files of an interrupted change are still in :folder.',
         'unavailable' => 'No longer available in the Workshop: :id.',

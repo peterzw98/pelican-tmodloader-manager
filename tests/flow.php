@@ -6,8 +6,12 @@ use App\Http\Controllers\Api\Remote\Servers\ServerInstallController;
 use App\Http\Requests\Api\Remote\InstallationDataRequest;
 use App\Models\{Server, User};
 use App\Repositories\Daemon\{DaemonFileRepository, DaemonServerRepository};
+use App\Filament\Server\Pages\Console;
+use Filament\Facades\Filament;
 use Illuminate\Http\Client\Response as Answer;
 use Illuminate\Support\Facades\{Http, RateLimiter, Schema};
+use Livewire\Livewire;
+use TmodLoaderManager\Filament\Server\Pages\Mods;
 use TmodLoaderManager\{ApplyPlan, InstallScript, Operations, Preview, Problem, Report, Unlock, Workshop};
 
 const CONTENT = 'steamapps/workshop/content/1281930';
@@ -38,6 +42,7 @@ final class Wings
     public static bool $syncs = true;
     public static ?string $broken = null;
     public static ?Closure $install = null;
+    public static ?Closure $read = null;
     /** What the downloaded or installed mods say about themselves, by key */
     public static array $mods = [];
 
@@ -98,6 +103,10 @@ app()->bind(DaemonFileRepository::class, fn () => new class extends DaemonFileRe
 
     public function getContent(string $path, ?int $notLargerThan = null): string
     {
+        if (Wings::$read) {
+            (Wings::$read)(trim($path, '/'));
+        }
+
         return Wings::$tree[trim($path, '/')];
     }
 
@@ -178,6 +187,9 @@ Http::fake(function ($request) use ($steam) {
         return Http::response('', Wings::$syncs ? 204 : 502);
     }
     $steam->asked++;
+    if (isset($steam->odd)) {
+        return Http::response(['response' => $steam->odd]);
+    }
     if ($steam->down) {
         throw new Illuminate\Http\Client\ConnectionException('down');
     }
@@ -189,7 +201,7 @@ Http::fake(function ($request) use ($steam) {
     parse_str(parse_url($request->url(), PHP_URL_QUERY), $query);
     $input = json_decode($query['input_json'], true);
     $items = str_contains($request->url(), 'GetDetails') ? array_intersect_key($steam->items, array_flip($input['publishedfileids']))
-        : array_filter($steam->items, fn ($entry) => !isset($input['required_kv_tags']) || $entry['kvtags'][0]['value'] === $input['required_kv_tags'][0]['value']);
+        : array_filter($steam->items, fn ($entry) => !isset($input['required_kv_tags']) || ($entry['kvtags'][0]['value'] ?? null) === $input['required_kv_tags'][0]['value']);
 
     return Http::response(['response' => ['publishedfiledetails' => array_values($items), 'total' => count($items)]]);
 });
@@ -346,8 +358,15 @@ check($last()->state === 'rollback' && $run($id) === 'reverted' && Wings::$tree[
 $interrupt();
 DB::table('tmm_operations')->where('id', $id)->update(['updated_at' => now()->subHour()]);
 Operations::release($server(), $owner, $id);
+check($run($submit($preview('enable')->toggle('33', true))) === 'done', 'a change in between that moves nothing');
+$steam->items[44]['time_updated'] = 200;
+$plan = $preview('add')->add(['44']);
+Wings::$install = fn () => throw new RuntimeException('Connection lost');
+check($run($submit($plan)) === 'failed-loading' && isset(Wings::$tree[InstallScript::FOLDER.'/previous/mods/Own.tmod']), 'and one that fails');
+Wings::$install = $install;
 check($run($submit($preview('remove')->remove('33'))) === 'done' && (Wings::$tree[InstallScript::FOLDER."/kept-$id/mods/Own.tmod"] ?? null) === 'only copy', 'files of a released change are kept');
 check(in_array(['kept', ['folder' => InstallScript::FOLDER."/kept-$id"]], json_decode($last()->plan, true)['notes'], true), 'and named');
+check(DB::table('tmm_operations')->where('state', 'released')->doesntExist(), 'only once');
 check($run($submit($preview('undo')->undo())) === 'done' && array_key_exists(CONTENT.'/33', Wings::$tree), 'last change taken back');
 
 // Entries that cannot be used
@@ -360,11 +379,24 @@ check(Workshop::expand(['903']) === [], 'an empty collection is not a mod');
 $plan = $preview('add')->add(['900']);
 check(array_keys($plan['load']) === [66] && in_array(['client', ['name' => 'Another title']], $plan['notes'], true) && in_array(['unavailable', ['id' => '77']], $plan['notes'], true), 'one link to a collection skips what cannot be used');
 rejects(fn () => $preview('add')->add(['55']), 'client', 'a single client mod is refused');
+$steam->collections += [904 => [55, 56]];
+$steam->items += [56 => $item(56, 'Hud2', ['tags' => [['tag' => 'Client']]])];
+try {
+    $preview('add')->add(['904']);
+    check(false, 'collection of client mods');
+} catch (Problem $e) {
+    check($e->data()['key'] === 'skipped' && str_contains($e->getMessage(), 'Another title') && str_contains($e->getMessage(), 'Hud2'), 'a collection of client mods says why nothing is left');
+}
 rejects(fn () => $preview('add')->add(['78']), 'unavailable', 'a single unknown mod is refused');
 Wings::$mods['66'] = ['Needs', []];
 check($run($submit($preview('list')->upload(["11\n55\n66", '["Lib","Hud","Needs","Nowhere"]']))) === 'done', 'list');
 $notes = json_decode($last()->plan, true)['notes'];
 check(in_array(['absent', ['name' => 'Nowhere']], $notes, true) && !in_array(['absent', ['name' => 'Hud']], $notes, true), 'a skipped client mod is not reported as missing');
+$steam->items[57] = $item(57, 'Hud3', ['tags' => [['tag' => 'Client']], 'kvtags' => []]);
+check($run($submit($preview('list')->upload(["11\n57", '["Lib","Hud3","Nowhere"]']))) === 'done', 'list with a mod whose name is not known');
+$notes = array_column(json_decode($last()->plan, true)['notes'], 0);
+sort($notes);
+check($notes === ['client', 'unmatched', 'unmatched'], 'what is missing is named without guessing');
 $mods = Operations::last('s1')->plan['after'];
 $mods[55] = ['updated' => 1] + $mods[66];
 $mods[66]['updated'] = 1;
@@ -393,6 +425,17 @@ check(Workshop::named(['Lib', 'Nowhere']) === ['Lib' => ['11'], 'Nowhere' => []]
 RateLimiter::increment('tmm:steam:501', 3600, 998);
 rejects(fn () => Workshop::search('x', 'popular', 1, 20), 'steam_limit', 'limit for each user');
 RateLimiter::clear('tmm:steam:501');
+RateLimiter::increment('tmm:steam', 86400, 90000);
+rejects(fn () => Workshop::search('x', 'popular', 1, 20), 'steam_total', 'limit for the whole panel');
+RateLimiter::clear('tmm:steam');
+$steam->odd = ['total' => 0];
+check(Workshop::search('none', 'popular', 1, 20) === ['items' => [], 'total' => 0], 'an answer without a match');
+$steam->odd = [];
+foreach ([fn () => Workshop::search('odd', 'popular', 1, 20), fn () => Workshop::details(['99']), fn () => Workshop::expand(['99'])] as $ask) {
+    rejects($ask, '', 'an answer without the list is an error');
+}
+check(!Cache::has('tmm:item:99'), 'and is not remembered');
+unset($steam->odd);
 $steam->down = true;
 $steam->asked = 0;
 foreach ([1, 2] as $page) {
@@ -407,3 +450,76 @@ check($steam->asked === 1, 'no second wait while Steam does not answer');
 $text = fn (string $value) => chr(strlen($value) & 127 | (strlen($value) > 127 ? 128 : 0)).(strlen($value) > 127 ? chr(strlen($value) >> 7) : '').$value;
 rejects(fn () => Report::properties($text('modReferences').implode('', array_map(fn ($i) => $text("Mod$i"), range(1, 1001))).$text('').$text('')), '', 'too many references');
 rejects(fn () => Report::properties($text('modReferences').$text(str_repeat('a', 501)).$text('').$text('')), '', 'name of a reference too long');
+$line = "M\tlive\tmods/a%d.tmod\t9\t1\t1\t2026.9\tA\t1\t%d\t%s\n";
+$refs = $text('modReferences').implode('', array_map(fn ($i) => $text("Mod$i"), range(1, 900))).$text('').$text('');
+$many = fn (int $count, string $info) => "TMM\tn\nV\t2026.10.3.1\n".implode('', array_map(fn ($i) => sprintf($line, $i, strlen($info), base64_encode($info)), range(1, $count))).'END';
+check(count(Report::parse($many(20, $refs), 'n')->live) === 20, 'many references in several files');
+rejects(fn () => Report::parse($many(30, $refs), 'n'), 'report_large', 'too many references in all files together');
+rejects(fn () => Report::parse($many(5001, ''), 'n'), 'report_large', 'too many files');
+$steam->down = false;
+Cache::flush();
+
+// The lock is released while the job reads the report
+Server::whereKey(501)->update(['backup_limit' => 0]);
+Wings::$tree = array_diff_key(Wings::$tree, ['saves/Worlds/w.wld' => 1]);
+$before = array_filter(Wings::$tree, fn ($path) => !str_starts_with($path, InstallScript::FOLDER), ARRAY_FILTER_USE_KEY);
+$id = $submit($preview('scan')->scan());
+Wings::$read = fn ($path) => $path === 'mods/enabled.json' && $last()->fetched_at
+    && DB::table('tmm_operations')->where('id', $id)->update(['active' => null, 'state' => 'released']);
+check($run($id) === 'released' && $before === array_filter(Wings::$tree, fn ($path) => !str_starts_with($path, InstallScript::FOLDER), ARRAY_FILTER_USE_KEY), 'nothing is exchanged without the lock');
+Wings::$read = null;
+$loading = (object) ['active' => 'a', 'state' => 'loading', 'created_at' => now()->subHours(2), 'updated_at' => now(), 'confirmed_at' => now()->subMinutes(5)];
+check(!Operations::stuck($loading), 'a long backup before loading does not count');
+$loading->confirmed_at = now()->subMinutes(31);
+check(Operations::stuck($loading), 'loading for too long');
+
+// The page
+view()->share('errors', new Illuminate\Support\ViewErrorBag);
+Filament::setCurrentPanel(Filament::getPanel('server'));
+$open = function () use ($server) {
+    Filament::setTenant($server(), isQuiet: true);
+
+    return Livewire::test(Mods::class);
+};
+$offers = fn ($page, string $action) => str_contains(html_entity_decode($page->html(), ENT_QUOTES), "mountAction('$action'");
+$page = $open();
+check($offers($page, 'add') && $offers($page, 'upload') && !$offers($page, 'release') && str_contains($page->html(), 'Lib Mod'), 'page of a normal server');
+$block = function (string $state, array $change) use ($server, $last) {
+    Server::whereKey(501)->update($change);
+    DB::table('tmm_operations')->where('id', $last()->id)->update(['active' => 's1', 'state' => $state, 'updated_at' => now()]);
+};
+foreach ([['status' => ServerState::Installing], ['status' => ServerState::ReinstallFailed], ['status' => null, 'startup' => './other']] as $change) {
+    $block('blocked', $change);
+    $page = $open();
+    check($offers($page, 'retry') && $offers($page, 'release') && !$offers($page, 'add') && !$offers($page, 'upload'), 'only the way out: '.json_encode($change));
+    rejects(fn () => $preview('scan')->scan(), 'busy', 'no other change');
+}
+$block('blocked', ['status' => ServerState::ReinstallFailed, 'startup' => $start]);
+$page = $open();
+$page->call('mountAction', 'release')->call('callMountedAction');
+check($last()->state === 'released' && !$last()->active, 'released on the page');
+check(($page->effects['redirect'] ?? null) === Console::getUrl(), 'and left the page');
+Filament::setTenant($server(), isQuiet: true);
+check(!Mods::canAccess(), 'without the lock the page of a failed installation is closed');
+try {
+    $preview('scan')->scan();
+    check(false, 'change on a failed installation');
+} catch (Problem $e) {
+    check($e->data()['key'] === 'permission', 'no change on a failed installation');
+}
+$block('blocked', ['status' => ServerState::Suspended]);
+Filament::setTenant($server(), isQuiet: true);
+check(!Mods::canAccess() && !Operations::mayRecover($server(), $owner), 'a suspended server stays closed');
+$block('blocked', ['status' => null]);
+Operations::release($server(), $owner, $last()->id);
+
+// enabled.json becomes invalid while a dialog is open
+Wings::$times['mods/Own.tmod'] = 1700;
+Wings::$tree['mods/Own.tmod'] = 'own';
+$page = $open();
+$page->call('mountAction', 'enable', [], ['table' => true, 'recordKey' => 'mod-22']);
+check($page->get('proposal') !== null, 'dialog open');
+Wings::$tree['mods/enabled.json'] = '["Lib",';
+$page->call('$refresh');
+check(str_contains(json_encode($page->effects['partials'] ?? []), 'Main Mod'), 'the dialog survives an enabled.json that became invalid');
+check(str_contains($open()->html(), 'mods/enabled.json'), 'the page says that enabled.json is invalid');

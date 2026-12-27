@@ -10,7 +10,7 @@ Plugin für das [Pelican Panel](https://pelican.dev). Server mit dem tModLoader-
 
 Die Seite nutzt Tabellen und Dialoge des Panels und liegt auf Deutsch und Englisch vor.
 
-**Version 0.1.1** für Pelican 1.0.1 und Wings 1.0.0. Was geprüft ist und warum es so gebaut ist, steht im [Plan](PLAN.md).
+**Version 0.1.2** für Pelican 1.0.1 und Wings 1.0.0. Was geprüft ist und warum es so gebaut ist, steht im [Plan](PLAN.md).
 
 ## Installation
 
@@ -28,7 +28,7 @@ Die Seite nutzt Tabellen und Dialoge des Panels und liegt auf Deutsch und Englis
 
 Stehen die Variablen nur in der Datei `.env`, darf das Panel keinen Konfigurationscache verwenden (`php artisan config:cache` oder `optimize`). Laravel liest die Datei dann nicht mehr, und `TMM_STEAM_KEY` und `TMM_EGGS` fehlen. `php artisan config:clear` behebt das. Das offizielle Docker-Image legt keinen solchen Cache an.
 
-Mit dem Steam-Schlüssel sind je Benutzer 1000 Anfragen in der Stunde möglich, weil Steam das ganze Panel auf 100.000 am Tag begrenzt.
+Mit dem Steam-Schlüssel sind je Benutzer 1000 Anfragen in der Stunde möglich, für alle zusammen 90.000 am Tag. Steam erlaubt 100.000.
 
 **Backups:** Gibt es schon eine Welt, ist vor Updates, Entfernen, Deaktivieren, Zurücknehmen und Listen ein Backup Pflicht. Pelican legt Server ohne Angabe aber mit einem Backup-Limit von 0 an. Dann läuft die Änderung **ohne** Backup, der Dialog weist darauf hin. Sind alle Plätze belegt oder gab es schon zwei Backups in zehn Minuten (Standard von Pelican), lehnt schon der Dialog die Änderung ab. Backups enthalten auch die Mods, bei großen Listen also mehrere Gigabyte.
 
@@ -59,6 +59,7 @@ Liegen nicht eingelesene Mods auf dem Server, liest jede andere Änderung sie gl
 - **Letzte Änderung zurücknehmen** betrifft nur die Mods. Hat der Server die Welt schon mit den neuen Mods gespeichert, hilft nur das Backup.
 - Die vorherige Fassung bleibt bis zur nächsten Änderung liegen und braucht so lange Platz.
 - Egg, tModLoader und `serverconfig.txt` ändert das Plugin nicht. Eine normale Neuinstallation über das Panel geht weiterhin und behält die Mods.
+- tModLoader läuft laut offizieller Doku nicht auf ARM-Nodes. Das Plugin prüft das nicht.
 - Mods sind fremder Code und werden nicht auf Schadcode geprüft.
 
 ## Rechte

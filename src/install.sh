@@ -4,6 +4,8 @@ umask 022
 nonce='@NONCE@'
 ids=(@IDS@)
 root=/mnt/server
+# The panel gives up after three hours. A download that hangs must not block the server for longer.
+deadline=$((SECONDS + 9600))
 work=$root/.tmodloader-manager
 stage=$work/stage
 if [ -L "$work" ] || [ -L "$stage" ]; then
@@ -18,15 +20,17 @@ rm -rf "$work/report" "$work/report.new"
 if [ ${#ids[@]} -gt 0 ]; then
     export HOME=/root
     mkdir -p /root/steamcmd && cd /root/steamcmd || exit 1
-    curl -fsSL --retry 3 https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz | tar xz
+    curl -fsSL --retry 3 --connect-timeout 20 --max-time 300 https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz | tar xz
     for attempt in 1 2; do
         arguments=()
         for id in "${ids[@]}"; do
             grep -qx "$id" /tmp/loaded || arguments+=(+workshop_download_item 1281930 "$id")
         done
         [ ${#arguments[@]} -eq 0 ] && break
+        left=$((deadline - SECONDS))
+        [ $left -le 0 ] && break
         # SteamCMD reports success even if a download failed, so only its messages count.
-        ./steamcmd.sh +force_install_dir "$stage" +login anonymous "${arguments[@]}" +quit < /dev/null | tee /tmp/steam.log
+        timeout -k 30 "$left" ./steamcmd.sh +force_install_dir "$stage" +login anonymous "${arguments[@]}" +quit < /dev/null | tee /tmp/steam.log
         grep -aoE 'Success\. Downloaded item [0-9]+' /tmp/steam.log | grep -oE '[0-9]+$' >> /tmp/loaded
     done
 fi

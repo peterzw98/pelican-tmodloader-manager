@@ -12,6 +12,13 @@ final class Report
 
     private const TEXT = 500;
 
+    /** The same for all files together */
+    public const SIZE = 8388608;
+
+    private const FILES = 5000;
+
+    private const TOTAL = 20000;
+
     private const SIDES = ['Both', 'Client', 'Server', 'NoSync'];
 
     /** @param  array<int|string, array>  $live  @param  array<int|string, array>  $stage  @param  string[]  $failed  Workshop IDs */
@@ -27,6 +34,7 @@ final class Report
         $loader = null;
         $failed = [];
         $entries = $files = ['live' => [], 'stage' => []];
+        $count = $total = 0;
         foreach ($rows as $row) {
             switch ($row[0]) {
                 case 'V':
@@ -43,12 +51,16 @@ final class Report
                     break;
                 case 'M':
                 case 'X':
+                    if (++$count > self::FILES || $total > self::TOTAL) {
+                        throw new Problem('report_large');
+                    }
                     $key = str_starts_with($row[2], 'mods/') ? $row[2] : strtok($row[2], '/');
                     if ($key === $row[2]) {
                         $entries[$row[1]][$key] = ['stamp' => (int) $row[4], 'updated' => 0];
                     }
                     if ($row[0] === 'M') {
-                        $files[$row[1]][$key][] = self::file($row);
+                        $files[$row[1]][$key][] = $file = self::file($row);
+                        $total += count($file['refs'] ?? []) + count($file['weak'] ?? []);
                     }
                     break;
             }
