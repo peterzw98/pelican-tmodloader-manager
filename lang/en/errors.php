@@ -26,6 +26,7 @@ return [
     'nothing' => 'There is nothing to change.',
     'outdated' => 'Something has changed in the meantime. Please try again.',
     'permission' => 'You lack the permissions for this.',
+    'plugin_off' => 'The panel has not loaded the plugin completely. Nothing was changed. The operator should check whether the plugin is enabled.',
     'running' => 'The server was started in the meantime.',
     'scan_first' => 'Read the existing mods first.',
     'script' => 'The node could not download the mods. Details are in the installation log of the server.',

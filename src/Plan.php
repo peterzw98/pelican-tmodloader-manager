@@ -18,7 +18,7 @@ final class Plan
         $exclusive = $change['exclusive'] ?? false;
         $installed = array_column($after, 'name');
         $result = $exclusive ? [] : $active;
-        $client = [];
+        $client = $on = [];
         foreach ($after as $key => $mod) {
             $wanted = in_array((string) $key, $change['enable'] ?? [], true);
             // A list of names decides for everything it can reach, including files that were uploaded by hand.
@@ -28,9 +28,10 @@ final class Plan
             if ($wanted && $mod['side'] === 'Client') {
                 $client[] = $mod['title'] ?? $mod['name'];
             } elseif ($wanted) {
-                $result[] = $mod['name'];
+                $on[] = $mod['name'];
             }
         }
+        $result = [...$result, ...self::needed($after, $on)];
         foreach ($change['disable'] ?? [] as $key) {
             $result = array_diff($result, [$after[$key]['name'] ?? null]);
         }
@@ -42,6 +43,21 @@ final class Plan
         }
 
         return ['active' => $result, 'client' => $client, 'absent' => array_values(array_diff($names ?? [], $installed))];
+    }
+
+    /** @return string[] The names and all installed mods that they need */
+    public static function needed(array $mods, array $names): array
+    {
+        $refs = array_column($mods, 'refs', 'name');
+        for ($i = 0; $i < count($names); $i++) {
+            foreach (array_keys($refs[$names[$i]] ?? []) as $name) {
+                if (isset($refs[$name]) && !in_array($name, $names, true)) {
+                    $names[] = $name;
+                }
+            }
+        }
+
+        return $names;
     }
 
     /** @return array<string, array{0: string, 1: array}> */

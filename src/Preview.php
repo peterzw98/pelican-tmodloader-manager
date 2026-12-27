@@ -223,9 +223,10 @@ final class Preview
             $after = array_diff_key($plan['before'], array_flip($plan['remove']));
             $result = Plan::resolve($plan['before'], $after, $this->state['active'], $plan['change'], $this->state['loader']);
             $plan['off'] = array_values(array_diff(array_intersect($this->state['active'], array_column($after, 'name')), $result['active']));
+            $plan['on'] = array_values(array_diff($result['active'], $this->state['active']));
         } elseif ($plan['change']['exclusive'] ?? false) {
             $names = $plan['change']['names'] ?? array_map(fn ($id) => $plan['before'][$id]['name'] ?? null, $plan['change']['enable']);
-            $plan['off'] = array_values(array_diff(array_intersect($this->state['active'], array_column($plan['before'], 'name')), $names));
+            $plan['off'] = array_values(array_diff(array_intersect($this->state['active'], array_column($plan['before'], 'name')), Plan::needed($plan['before'], array_values(array_filter($names)))));
         }
 
         return $plan;

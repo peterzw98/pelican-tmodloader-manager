@@ -76,6 +76,7 @@ return [
         'undo' => 'Undo last change',
         'confirm' => 'Review change',
         'changes' => 'What happens',
+        'notes' => 'Notes',
         'backup' => 'Create a backup first',
         'backup_required' => 'Required, because the server already has a world.',
         'backup_impossible' => 'This server may not have backups. The world cannot be brought back afterwards.',
@@ -83,7 +84,7 @@ return [
         'release' => 'The server can be started again afterwards. The files stay as they are now. Check the mods before starting.',
     ],
     'changes' => [
-        'total' => 'Download :count mods, :size in total',
+        'total' => 'To download: :count, :size in total',
         'add' => 'New: :name (:size)',
         'update' => 'Update: :name (:size)',
         'enable' => 'Enable: :name',

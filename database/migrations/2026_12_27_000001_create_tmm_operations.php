@@ -17,7 +17,8 @@ return new class extends Migration
             $table->string('state');
             $table->longText('plan');
             $table->uuid('backup')->nullable();
-            // Set by Wings: when it fetched our script, and when it reported the end of the container.
+            // Set by requests of Wings: when it read the locked configuration, fetched our script and reported the end of the container.
+            $table->timestamp('confirmed_at')->nullable();
             $table->timestamp('fetched_at')->nullable();
             $table->timestamp('reported_at')->nullable();
             $table->timestamps();

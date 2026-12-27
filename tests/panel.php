@@ -45,6 +45,36 @@ foreach ([[$start, true], ["$start -x 1", true], [str_replace('~/mods', '~/other
     check((bool) Operations::standard($server->forceFill(['startup' => $startup])) === $ok, 'startup '.substr($startup, -30));
 }
 
+// Permissions of a subuser, on a server in memory
+config()->set('queue.default', 'database');
+$all = ['file.read', 'file.read-content', 'file.create', 'file.update', 'file.delete', 'backup.read', 'backup.create', 'tmodloader.mods'];
+$try = function (?array $granted, array $plan = [], string $egg = '253b07ab-ce86-412c-a285-39c16ba6c62b') use ($start) {
+    static $id = 100;
+    $user = (new App\Models\User)->forceFill(['id' => ++$id]);
+    $user->exists = true;
+    $user->setRelation('roles', new Illuminate\Database\Eloquent\Collection)->setRelation('permissions', new Illuminate\Database\Eloquent\Collection);
+    $server = (new App\Models\Server)->forceFill(['id' => 1, 'uuid' => 'b', 'owner_id' => 1, 'node_id' => 1, 'startup' => $start, 'status' => null, 'installed_at' => now()]);
+    $server->setRelation('egg', (new App\Models\Egg)->forceFill(['uuid' => $egg]))->setRelation('node', (new App\Models\Node)->forceFill(['maintenance_mode' => false]));
+    $server->setRelation('transfer', null);
+    $server->setRelation('subusers', collect($granted === null ? [] : [(new App\Models\Subuser)->forceFill(['user_id' => $id, 'server_id' => 1, 'permissions' => $granted])]));
+    try {
+        Operations::guard($server, $user, $plan + ['running' => false, 'server' => 'b', 'actor' => $id, 'profile' => Operations::profile($server)]);
+    } catch (TmodLoaderManager\Problem) {
+        return false;
+    }
+
+    return true;
+};
+check($try($all), 'subuser with all permissions');
+foreach ($all as $permission) {
+    check(!$try(array_values(array_diff($all, [$permission]))), "refused without $permission");
+}
+check(!$try(null), 'stranger refused');
+check(!$try($all, [], 'other'), 'other egg refused');
+check(!$try($all, ['running' => true]) && $try([...$all, 'control.stop'], ['running' => true]), 'stopping needs its own permission');
+check(!$try($all, ['start' => true]) && $try([...$all, 'control.start'], ['start' => true]), 'starting needs its own permission');
+check(!$try($all, ['server' => 'c']) && !$try($all, ['actor' => 1]) && !$try($all, ['profile' => 'x']), 'plan of another server, user or egg');
+
 foreach (['strings', 'errors'] as $file) {
     $keys = array_map(fn ($language) => array_keys(Arr::dot(require dirname(__DIR__)."/lang/$language/$file.php")), ['de', 'en']);
     check($keys[0] === $keys[1], "both languages have the same texts: $file");

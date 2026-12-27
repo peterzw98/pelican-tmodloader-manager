@@ -1,8 +1,8 @@
 # tModLoader Manager für Pelican: Plan
 
-Stand: 27.12.2026. Ziel: Pelican 1.0.1 und Wings 1.0.0. Es gibt noch keinen Code.
+Stand: 27.12.2026. Ziel: Pelican 1.0.1 und Wings 1.0.0. Version 1 ist umgesetzt, die Bedienung beschreibt die [README](README.md).
 
-Die Aussagen stammen aus Quelltext, Doku und einzelnen Abfragen der Steam-API. **Kein Download über SteamCMD und kein Serverstart wurde ausprobiert.** Was davon abhängt, steht unter [Vorversuch](#vorversuch) und muss zuerst bestätigt werden.
+Die Aussagen stammen aus Quelltext, Doku, Abfragen der Steam-API und Versuchen in einer Test-VM. Was geprüft ist und was nicht, steht im [Testplan](#testplan).
 
 ## Kurzfassung
 
@@ -138,7 +138,7 @@ MeineMod             0.3       Manuell hinzugefügt  Aus                  ⋮
 ```
 
 - **Liste hochladen** nimmt `install.txt`, `enabled.json` oder beide an.
-- **Mods hinzufügen** zeigt die Suche. Das Suchfeld nimmt auch Links, IDs und Sammlungen an.
+- **Mods hinzufügen** nimmt Links, IDs und Sammlungen an. Die Suche hat einen eigenen Reiter **Steam Workshop**.
 - Jede Änderung zeigt vorher einen Dialog: was geladen wird, wie viel Platz es braucht, ob ein Backup entsteht und ob der Server danach startet.
 
 Versionen im Beispiel sind erfunden.
@@ -155,13 +155,13 @@ Die `install.txt` erzeugt das Spiel: Workshop → Mod Packs → „Save Enabled 
 
 1. Das Plugin liest die IDs oder sucht sie zu den Namen.
 2. Es ergänzt mit Schlüssel fehlende Abhängigkeiten und lässt reine Client-Mods weg. Der Workshop kennzeichnet sie mit einem Tag.
-3. Die Vorschau zeigt vier Gruppen: wird geladen, ist schon da, wird übersprungen, nicht gefunden.
+3. Die Vorschau zeigt, was geladen, eingeschaltet, ausgeschaltet und übersprungen wird.
 4. Nach **einer** Bestätigung laufen Stoppen, Backup, Laden, Prüfen, Aktivieren und auf Wunsch der Start von allein. Die `enabled.json` des Servers schreibt das Plugin selbst, die Namen liest es aus den geladenen Mods.
 
 Regeln:
 
 - Die Liste beschreibt, was aktiv sein soll. Bei einer `install.txt` allein sind das alle Mods darin. Vorhandene Mods, die nicht darin stehen, werden deaktiviert, aber nicht gelöscht. Die Vorschau nennt sie.
-- Gibt es zu einem Namen mehrere Workshop-Einträge, wählt der Benutzer. Das Plugin rät nicht, weil ein Fremder denselben Namen verwenden könnte.
+- Gibt es zu einem Namen mehrere Workshop-Einträge, wird die Mod übersprungen und genannt. Das Plugin rät nicht, weil ein Fremder denselben Namen verwenden könnte. Der Benutzer fügt die richtige per Link hinzu.
 - Selbst gebaute Mods fehlen in der `install.txt`. Nur mit `enabled.json` kann das Plugin sie nennen. Nicht gefundene Mods verhindern die übrigen nicht, solange keine andere Mod sie braucht. Sie lassen sich als `.tmod` nach `mods/` hochladen.
 - Eine `enabled.json` allein wird ohne Steam-Schlüssel abgelehnt. Die Meldung erklärt, wie man die `install.txt` bekommt.
 - Geladen wird immer die aktuelle Fassung der Mod, nicht die eingefrorene eines Mod-Packs.
@@ -187,7 +187,9 @@ Bei Weg A fragt Wings das Panel vor einer Installation nach dem Skript. Läuft g
 
 Dabei gilt:
 
-- Das eigene Skript wird je Download nur einmal ausgegeben. Eine normale Neuinstallation kann es so nie erwischen.
+- Das eigene Skript gibt es nur, solange ein Auftrag im Schritt „Laden“ ist und der Server nicht als „wird installiert“ markiert ist. Eine normale Neuinstallation bekommt das Skript des Eggs.
+- Vor dem Laden muss eine Anfrage von Wings über das Plugin gelaufen sein. Ist es abgeschaltet, während ein alter Queue-Worker noch läuft, bricht der Auftrag ab. Sonst würde Wings das Skript des Eggs ausführen und tModLoader samt `serverconfig.txt` ersetzen. Genau das ist im Test passiert, bevor es die Prüfung gab.
+- Jeder Auftrag hat eine Zufallskennung. Nur ein Bericht mit dieser Kennung zählt, nicht die Fertigmeldung von Wings.
 - Auch die Fertigmeldung eigener Aufträge behandelt der Ersatz. Sonst stünde der Server nach einem fehlgeschlagenen Download auf „Neuinstallation fehlgeschlagen“ und wäre im Panel gesperrt. Außerdem bekäme der Besitzer bei jedem Mod-Wechsel eine Nachricht über eine Neuinstallation.
 - SteamCMD kommt von Valves Server, wie im offiziellen Dockerfile. Eine Prüfsumme dazu ist nicht bekannt.
 
@@ -205,14 +207,15 @@ Schalten und Entfernen brauchen keinen Download und überspringen Schritt 4.
 
 ### Versionen und Abhängigkeiten
 
-- **tModLoader-Version:** aus der Startzeile in `tModLoader-Logs/server.log`. Sie beginnt laut Quelltext mit `Starting tModLoader server`, die Version steht zwischen `+` und `|`. Vor dem ersten Start fehlt sie. Dann bittet das Plugin um einen Start ohne Mods. Nach einer Neuinstallation ist der Wert bis zum nächsten Start veraltet, die Seite zeigt deshalb sein Alter.
+- **tModLoader-Version:** Das Skript liest sie aus `tModLoader.dll`, dort steht sie als `1.4.4.9+2026.10.3.1|`. Ein Start vorher ist nicht nötig.
 - **Passende Fassung:** Die Mod darf nicht für ein neueres Monatsrelease gebaut sein (Jahr und Monat) und muss zur Terraria-Linie 1.4.4 gehören. Gibt es keine, wird nicht getauscht.
 - **Abhängigkeiten:** Mit Schlüssel stehen sie schon in der Vorschau und werden mitgeladen. Dasselbe gilt für die passende Fassung: Unpassende Mods lehnt schon die Vorschau ab. Maßgeblich bleibt die `.tmod`-Datei. Ohne Schlüssel sind sie erst nach dem Download bekannt. Fehlt eine, bricht der Auftrag vor dem Tausch ab und nennt sie, zum Beispiel „Calamity Mod braucht CalamityModMusic“. Der Benutzer fügt sie hinzu. Schon geladene Dateien werden dabei wiederverwendet.
 - **Mindestversion:** Geprüft wird wie in tModLoader: Mindestens die verlangte Version und gleiche Hauptversion.
+- **Schon installierte Abhängigkeiten** schaltet das Plugin beim Aktivieren und bei Listen mit ein.
 - **Reine Client-Mods** lädt der Server nicht. Das Plugin überspringt sie und nennt sie.
 - **Deaktivieren und Entfernen** wird abgelehnt, solange eine aktive Mod die betroffene Mod braucht.
 - **Updates:** Verglichen wird das Änderungsdatum bei Steam. Nach einem Update brauchen auch die Spieler die passende Fassung.
-- **Doppelte Mod** in Workshop und `mods/`: Das Plugin warnt, weil tModLoader die höhere Version nimmt.
+- **Doppelte Mod** in Workshop und `mods/`: Es zählt die höhere Version, wie in tModLoader.
 
 ### Aufbau
 
@@ -220,12 +223,16 @@ Vorbild ist `minecraft-manager`: Seite, Vorschau, Auftrag in der Datenbank, Queu
 
 | Datei in `src/` | Aufgabe |
 |---|---|
-| `Workshop.php` | Suche, Namen, Links, Sammlungen und Änderungsdaten |
-| `TmodFile.php` | Name, Version und `Info` aus dem Anfang einer `.tmod`-Datei lesen |
-| `Plan.php` | Zielzustand aus Liste oder Auswahl, Abhängigkeiten, Versionen |
-| `Operations.php` | Rechte, Vorschau, Sperre, Bestand |
+| `Workshop.php` | Suche, Namen, Sammlungen und Änderungsdaten von Steam |
+| `Lists.php` | Links, `install.txt` und `enabled.json` lesen |
+| `Preview.php` | Änderung für den Dialog vorbereiten |
+| `Plan.php` | Zielzustand, Abhängigkeiten, Reihenfolge der Verschiebungen |
+| `Operations.php` | Rechte, Sperre, Bestand |
 | `ApplyPlan.php` | Queue-Auftrag mit Tausch und Rückweg |
-| `InstallScript.php` | Festes Skript und Ersatz für den Controller |
+| `InstallScript.php`, `install.sh` | Festes Skript, lädt Mods und schreibt den Bericht |
+| `InstallController.php`, `LockedConfiguration.php` | Antworten des Panels an Wings: Skript und Startsperre |
+| `Report.php` | Bericht des Skripts und Eigenschaften der Mods lesen |
+| `Disk.php` | Dateien über Wings |
 | `Filament/Server/Pages/Mods.php` | Seite |
 
 Beide Plugins sollen im selben Panel laufen. Dafür gilt:
@@ -233,7 +240,7 @@ Beide Plugins sollen im selben Panel laufen. Dafür gilt:
 - Eigene Namen: Tabelle `tmm_operations`, Variablen `TMM_…`, Recht `tmodloader.mods`.
 - `minecraft-manager` ersetzt schon die Klasse für die Serverkonfiguration, um Starts zu sperren. Ein zweiter Ersatz würde eine der Sperren **still abschalten**. Dieses Plugin umhüllt daher die vorhandene Klasse, statt sie zu ersetzen. Ein eigener Test sichert das ab.
 
-Geplante Einstellungen: `TMM_EGGS` (Standard ist die UUID oben) und `TMM_STEAM_KEY`. Die Queue muss wie beim Vorbild `database` sein.
+Einstellungen: `TMM_EGGS` (Standard ist die UUID oben) und `TMM_STEAM_KEY`. Die Queue muss wie beim Vorbild `database` sein.
 
 ## Sicherheit
 
@@ -290,15 +297,33 @@ Am 27.12.2026 in der Test-VM mit eigenen Containern ausgeführt, ohne Panel und 
 | 6 | Reine Client-Mods | Acht von 49, zusammen rund 720 MB. Das Workshop-Tag und die Angabe in der Datei stimmen überein, sie lassen sich also vor dem Download überspringen. |
 | 7 | Suche mit Steam-Schlüssel | Klappt, siehe [Steam-Schlüssel](#steam-schlüssel). |
 
-Noch offen, der erste Schritt der Umsetzung:
+### Mit Panel und Wings geprüft
 
-1. Wings führt das ersetzte Skript aus, tModLoader und `serverconfig.txt` bleiben unverändert, die Dateirechte passen für den Serverbenutzer.
-2. Umbenennen zwischen Arbeitsordner und Ziel über Wings.
-3. Nach einem absichtlich gescheiterten Download ist der Server im Panel normal bedienbar.
-4. Meldungen von SteamCMD bei gelöschter Mod und voller Platte.
-5. Start der ganzen Liste mit 49 Mods. Die Test-VM hat dafür voraussichtlich zu wenig Arbeitsspeicher.
+Am 27.12.2026 mit einem eigenen Panel 1.0.1 und eigenem Wings 1.0.0 in der Test-VM:
 
-Klappen 1 bis 3 nicht, wird Weg A neu bewertet, bevor weitergebaut wird.
+| Prüfung | Ergebnis |
+|---|---|
+| Echte `install.txt` mit 49 Mods | 41 Server-Mods geladen und aktiv, 8 Client-Mods übersprungen, rund 6 Minuten |
+| Hinzufügen mit Abhängigkeit, Einlesen vorhandener Mods, Schalten, Entfernen, Update, Zurücknehmen | Klappt. `serverconfig.txt` bleibt unverändert. |
+| Laufender Server | Wird sauber gestoppt, gesichert und wieder gestartet. Ein Start mit drei Mods lief durch. Backup enthält Welt und Mods. |
+| Download scheitert | Nichts getauscht, Server normal bedienbar |
+| Tausch bricht mittendrin ab | Alles zurückgesetzt |
+| Auch der Rückweg scheitert | Server bleibt gesperrt, „Erneut zurücksetzen“ stellt alles wieder her |
+| Queue-Worker hart beendet, während geladen wird | Auftrag läuft weiter |
+| Wings hart neu gestartet, während geladen wird | Auftrag wird nach einer Minute anhand des vollständigen Berichts fertig |
+| Plugin abgeschaltet, alter Worker läuft noch | Auftrag bricht ab, bevor Wings etwas installiert |
+| Normale Neuinstallation | Bekommt das Skript des Eggs, Mods bleiben erhalten |
+| Zusammen mit `minecraft-manager` 1.0.1 | Beide geladen, Startsperre wirkt |
+| Sammlungen | Drei echte mit 23 bis 115 Einträgen richtig aufgelöst, aber nicht installiert |
+| Seite im Browser | Reiter, Suche, Filter, Hinzufügen und Hochladen einer `enabled.json`, hell, dunkel und in Handybreite |
+
+Nicht geprüft:
+
+- Start des Servers mit allen 41 Mods. Die Test-VM hat zu wenig Arbeitsspeicher.
+- Verbindung eines Spielers
+- Volle Platte und abgeschnittenes Netz während des Ladens
+- Seite mit einem Unterbenutzer im Browser. Die Rechteprüfung selbst decken die automatischen Tests ab.
+- Wiederherstellen eines Backups
 
 ### Automatisch, ohne Netz
 
@@ -311,25 +336,6 @@ Klappen 1 bis 3 nicht, wird Weg A neu bewertet, bevor weitergebaut wird.
 - Rückweg nach Abbruch an jedem Schritt
 - Beide Plugins zusammen: Beide Startsperren wirken in jeder Ladereihenfolge
 - Normale Neuinstallation bekommt weiterhin das Skript des Eggs
-
-### Mit echtem Wings
-
-- Kleine Mod, Mod mit Abhängigkeit, Sammlung, Calamity mit Musik
-- `install.txt` und `enabled.json` aus einem echten Spiel hochladen, einzeln und zusammen, bei laufendem und gestopptem Server
-- Einzeln und alle aktualisieren, schalten, entfernen, zurücknehmen
-- Start aus Zeitplan und API während des Auftrags wird abgelehnt
-- Worker beenden, Netz trennen, Platte füllen
-- Welt mit Backup wiederherstellen, `.wld` und `.twld` passen zusammen
-- Ein Spieler verbindet sich mit denselben Mods
-
-## Reihenfolge
-
-1. Offene Punkte des Vorversuchs mit Panel und Wings
-2. Seite nur lesend: Server erkennen, Mods und Version anzeigen
-3. Schalten und Entfernen mit Sperre, Backup und Rückweg
-4. Hinzufügen über Link und `install.txt`, Aktualisieren
-5. Suche und Hochladen einer `enabled.json`
-6. Tests mit echtem Wings, Übersetzung, Doku
 
 ## Entscheidungen
 

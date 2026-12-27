@@ -26,6 +26,7 @@ return [
     'nothing' => 'Es gibt nichts zu ändern.',
     'outdated' => 'Der Stand hat sich geändert. Bitte noch einmal versuchen.',
     'permission' => 'Dafür fehlen Rechte.',
+    'plugin_off' => 'Das Panel hat das Plugin nicht vollständig geladen. Es wurde nichts geändert. Der Betreiber sollte prüfen, ob das Plugin eingeschaltet ist.',
     'running' => 'Der Server wurde inzwischen gestartet.',
     'scan_first' => 'Lies zuerst die vorhandenen Mods ein.',
     'script' => 'Der Node konnte die Mods nicht laden. Einzelheiten stehen im Installationsprotokoll des Servers.',

@@ -308,16 +308,16 @@ class Mods extends Page implements HasTable
                         'incompatible' => 'danger',
                         default => 'gray',
                     }),
-                TextColumn::make('subscriptions')->label(self::text('columns.subscriptions'))->icon(TablerIcon::Download)->numeric()->visibleFrom('md')->visible($workshop),
+                TextColumn::make('subscriptions')->label(self::text('columns.subscriptions'))->icon(TablerIcon::Download)->numeric()->visibleFrom('lg')->visible($workshop),
                 TextColumn::make('size')
                     ->label(self::text('columns.size'))
                     ->formatStateUsing(fn (int $state) => self::size($state))
-                    ->visibleFrom('lg')
+                    ->visibleFrom('xl')
                     ->visible($workshop),
                 TextColumn::make('updated')
                     ->label(self::text('columns.updated'))
                     ->formatStateUsing(fn (int $state) => Carbon::createFromTimestamp($state)->diffForHumans())
-                    ->visibleFrom('xl')
+                    ->visibleFrom('2xl')
                     ->visible($workshop),
             ])
             ->filters([
@@ -464,7 +464,7 @@ class Mods extends Page implements HasTable
             ->modalWidth('lg')
             ->schema([
                 TextEntry::make('changes')->label(self::text('modals.changes'))->state(fn () => $this->changes())->listWithLineBreaks(),
-                TextEntry::make('hint')->hiddenLabel()->state(fn () => $this->hints())->listWithLineBreaks()->color('gray'),
+                TextEntry::make('hint')->label(self::text('modals.notes'))->hiddenLabel()->state(fn () => $this->hints())->listWithLineBreaks()->color('gray'),
                 Toggle::make('backup')
                     ->label(self::text('modals.backup'))
                     ->helperText(fn () => match (true) {
@@ -570,7 +570,7 @@ class Mods extends Page implements HasTable
         foreach ($plan['load'] as $id => $item) {
             $lines[] = self::text(isset($plan['before'][$id]) ? 'changes.update' : 'changes.add', ['name' => $item['title'], 'size' => self::size($item['size'])]);
         }
-        foreach (array_diff($plan['change']['enable'] ?? [], array_map(strval(...), array_keys($plan['load']))) as $key) {
+        foreach (isset($plan['on']) ? [] : array_diff($plan['change']['enable'] ?? [], array_map(strval(...), array_keys($plan['load']))) as $key) {
             if (!in_array($plan['before'][$key]['name'] ?? null, $this->state()['active'], true)) {
                 $lines[] = self::text('changes.enable', ['name' => $title($key)]);
             }
@@ -579,6 +579,9 @@ class Mods extends Page implements HasTable
             $lines[] = self::text('changes.remove', ['name' => $title($key)]);
         }
         $titles = array_column($plan['before'], 'title', 'name');
+        foreach ($plan['on'] ?? [] as $name) {
+            $lines[] = self::text('changes.enable', ['name' => $titles[$name] ?? $name]);
+        }
         foreach ($plan['off'] ?? [] as $name) {
             $lines[] = self::text('changes.disable', ['name' => $titles[$name] ?? $name]);
         }

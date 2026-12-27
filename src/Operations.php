@@ -144,7 +144,9 @@ final class Operations
     /** Needs a decision of the user, or the job vanished without a trace, for example because the queue was cleared. */
     public static function stuck(object $row): bool
     {
-        return $row->active && ($row->state === 'blocked' || ($row->state !== 'backup' && now()->subMinutes(45)->gt($row->updated_at)));
+        return $row->active && ($row->state === 'blocked' || ($row->state !== 'backup' && now()->subMinutes(45)->gt($row->updated_at))
+            // Wings forgets the script when it restarts. Nothing was exchanged yet, so giving up is safe.
+            || ($row->state === 'loading' && now()->subMinutes(30)->gt($row->created_at)));
     }
 
     /** Ends an interrupted change and leaves the files as they are. */

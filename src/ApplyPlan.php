@@ -4,6 +4,7 @@ namespace TmodLoaderManager;
 
 use App\Enums\BackupStatus;
 use App\Exceptions\Service\Backup\TooManyBackupsException;
+use App\Http\Controllers\Api\Remote\Servers\ServerInstallController;
 use App\Models\{Backup, Server, User};
 use App\Repositories\Daemon\DaemonServerRepository;
 use App\Services\Backups\InitiateBackupService;
@@ -160,8 +161,13 @@ final class ApplyPlan implements ShouldQueue
         $disk->delete(InstallScript::FOLDER.'/report');
         $plan['nonce'] = (string) Str::uuid();
         $plan['until'] = time() + 3 * 3600;
-        $this->row()->update(['fetched_at' => null, 'reported_at' => null]);
         $this->phase('loading', $plan);
+        // Without our controller Wings would get the script of the egg, which installs tModLoader again and replaces its settings.
+        // This process may still run the plugin after it was switched off, so the answer has to come from a request of Wings.
+        app(DaemonServerRepository::class)->setServer($server)->sync();
+        if (!$this->row()->value('confirmed_at') || !app(ServerInstallController::class) instanceof InstallController) {
+            throw new Problem('plugin_off');
+        }
         // Not the service of the panel, because that would mark the server as being reinstalled.
         app(DaemonServerRepository::class)->setServer($server)->reinstall();
         $this->later(5);
@@ -173,8 +179,13 @@ final class ApplyPlan implements ShouldQueue
         $disk = new Disk($server);
         $text = $disk->read(InstallScript::FOLDER.'/report', 33554432);
         $report = $text === null ? null : Report::parse($text, $plan['nonce']);
+        if ($report && !isset($plan['ready'])) {
+            $plan['ready'] = time();
+            $this->phase('loading', $plan);
+        }
         // Wings reports the end of the container a moment after the script has written its report.
-        if ($report && $row->reported_at) {
+        // It never does if it was restarted meanwhile, but writing the report is the last step of the script.
+        if ($report && ($row->reported_at || $plan['ready'] < time() - 60)) {
             $this->decide($server, $disk, $plan, $report);
         } elseif ($row->reported_at || (!$row->fetched_at && $plan['until'] < time() + 3 * 3600 - 180) || $plan['until'] < time()) {
             throw new Problem('script');

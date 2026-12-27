@@ -33,7 +33,8 @@ final class Report
                     }
                     break;
                 case 'F':
-                    $entries[$row[1]][$row[2]] = ['stamp' => (int) $row[3], 'updated' => (int) $row[4]];
+                    // Without a record of Steam the mod is as new as its folder.
+                    $entries[$row[1]][$row[2]] = ['stamp' => (int) $row[3], 'updated' => (int) $row[4] ?: (int) $row[3]];
                     break;
                 case 'M':
                 case 'X':

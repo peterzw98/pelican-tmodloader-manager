@@ -90,7 +90,9 @@ $m = fn ($name, $version = '1.0', $refs = [], $more = []) => $more + ['name' => 
 $v = '2026.10.3.1';
 $before = [1 => $m('Lib', '1.2'), 2 => $m('Main', '1.0', ['Lib' => '1.1'])];
 check(Plan::resolve($before, $before, ['Lib'], ['enable' => ['2']], $v)['active'] === ['Lib', 'Main'], 'enable');
-rejects(fn () => Plan::resolve($before, $before, [], ['enable' => ['2']], $v), 'dependency', 'enable without dependency');
+check(Plan::resolve($before, $before, [], ['enable' => ['2']], $v)['active'] === ['Main', 'Lib'], 'an installed dependency is switched on too');
+check(Plan::resolve($before, $before, ['Lib', 'Main'], ['enable' => ['2'], 'exclusive' => true], $v)['active'] === ['Main', 'Lib'], 'a list keeps an installed dependency active');
+rejects(fn () => Plan::resolve([2 => $before[2]], [2 => $before[2]], [], ['enable' => ['2']], $v), 'dependency', 'enable without dependency');
 rejects(fn () => Plan::resolve($before, $before, ['Lib', 'Main'], ['disable' => ['1']], $v), 'dependency', 'disable what another mod needs');
 rejects(fn () => Plan::resolve($before, [2 => $before[2]], ['Lib', 'Main'], [], $v), 'dependency', 'remove what another mod needs');
 check(Plan::resolve($before, [1 => $before[1]], ['Lib', 'Main'], [], $v)['active'] === ['Lib'], 'remove');

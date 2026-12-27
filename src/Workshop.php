@@ -187,7 +187,7 @@ final class Workshop
         return [
             'id' => $id,
             'title' => mb_substr((string) ($item['title'] ?? $id), 0, 200),
-            'description' => mb_substr((string) ($item['short_description'] ?? ''), 0, 300),
+            'description' => mb_substr(trim(preg_replace('~https?://\S+\s*~', '', (string) ($item['short_description'] ?? ''))), 0, 300),
             'image' => is_string($image) && preg_match('~\Ahttps://[a-z0-9.-]+\.(?:steamusercontent\.com|akamaihd\.net|steamstatic\.com)/~', $image) ? $image : null,
             'size' => (int) ($item['file_size'] ?? 0),
             'updated' => (int) ($item['time_updated'] ?? 0),

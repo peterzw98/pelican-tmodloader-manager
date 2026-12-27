@@ -4,6 +4,7 @@ namespace TmodLoaderManager;
 
 use App\Models\Server;
 use App\Services\Servers\ServerConfigurationStructureService;
+use Illuminate\Support\Facades\DB;
 
 /** Wings reads this configuration before every start and refuses suspended servers. The panel itself stays usable. */
 final class LockedConfiguration extends ServerConfigurationStructureService
@@ -19,6 +20,9 @@ final class LockedConfiguration extends ServerConfigurationStructureService
             if ($operation->state === 'loading') {
                 // Servers may be set to skip the script of their egg, but ours has to run.
                 $configuration['skip_egg_scripts'] = false;
+                if (!app()->runningInConsole()) {
+                    DB::table('tmm_operations')->where('id', $operation->id)->update(['confirmed_at' => now()]);
+                }
             }
         }
 
