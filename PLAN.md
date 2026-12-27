@@ -318,6 +318,7 @@ Am 27.12.2026 mit einem eigenen Panel 1.0.1 und eigenem Wings 1.0.0 in der Test-
 | Normale Neuinstallation | Bekommt das Skript des Eggs, Mods bleiben erhalten |
 | Wings angehalten, während der Auftrag die Installation anfordert | Auftrag scheitert, Wings holt danach nur das leere Skript. tModLoader und eine eigene Zeile in `serverconfig.txt` bleiben. |
 | Node antwortet beim Entsperren nicht | Das Entsperren wird wiederholt, der Server startet erst danach |
+| SteamCMD überschreitet die Frist | Wird abgebrochen, nichts getauscht, Server normal bedienbar. Die Frist war dafür auf neun Sekunden verkürzt, sonst sind es 2 Stunden 40 Minuten. |
 | Symbolischer Link in `stage/` | Wird vor dem Laden entfernt, das Ziel bleibt unverändert |
 | Zusammen mit `minecraft-manager` 1.0.1 | Beide geladen, Startsperre wirkt |
 | Sammlungen | Drei echte mit 23 bis 115 Einträgen richtig aufgelöst, aber nicht installiert |
@@ -344,6 +345,7 @@ Nicht geprüft:
 - Abbruch beim Tausch, hängender Auftrag, „Erneut zurücksetzen“, „Sperre aufheben“
 - Skript für Wings: eigenes, leeres nach vorzeitigem Ende, das des Eggs bei normaler Neuinstallation
 - Wiederholtes Entsperren, Start erst nach der Bestätigung
+- Seite: nur die beiden Auswege bei gesperrtem Server, auch nach gescheiterter Installation oder mit geändertem Startbefehl; offener Dialog bei ungültiger `enabled.json`
 - Verschachtelte Sammlungen, Grenzen für Steam-Anfragen, Steam antwortet nicht, volle Backup-Plätze
 - Startsperre zusammen mit einem Plugin, das dieselbe Klasse ersetzt
 
