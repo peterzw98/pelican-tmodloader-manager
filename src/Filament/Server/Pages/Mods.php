@@ -367,7 +367,7 @@ class Mods extends Page implements HasTable
                 ->label(self::text('actions.retry'))
                 ->icon(TablerIcon::Refresh)
                 ->color('warning')
-                ->visible(fn () => $stuck() && $this->operation()->state === 'blocked')
+                ->visible(fn () => $this->operation() !== null && Operations::retryable($this->operation()))
                 ->authorize(fn () => $this->writable())
                 ->action(function () {
                     (new ApplyPlan($this->operation()->id))->retry($this->server());

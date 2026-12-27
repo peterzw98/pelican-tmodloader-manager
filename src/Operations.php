@@ -6,6 +6,7 @@ use App\Enums\{ContainerStatus, SubuserPermission};
 use App\Models\{Server, User};
 use App\Repositories\Daemon\DaemonServerRepository;
 use Illuminate\Support\Facades\{Context, DB};
+use Throwable;
 
 /** Permissions, the lock of a server and the record of what was changed. */
 final class Operations
@@ -149,6 +150,12 @@ final class Operations
             || ($row->state === 'loading' && now()->subMinutes(30)->gt($row->created_at)));
     }
 
+    /** Files may have been exchanged only in part, which can still be taken back. */
+    public static function retryable(object $row): bool
+    {
+        return self::stuck($row) && in_array($row->state, ['writing', 'rollback', 'blocked'], true);
+    }
+
     /** Ends an interrupted change and leaves the files as they are. */
     public static function release(Server $server, User $user, int $operation): void
     {
@@ -161,9 +168,15 @@ final class Operations
         self::unlock($server);
     }
 
-    /** Wings remembers the refusal until it reads the configuration again. */
-    public static function unlock(Server $server): void
+    /** Wings remembers the refusal until it reads the configuration again. Starting only works after that. */
+    public static function unlock(Server $server, bool $start = false): void
     {
-        rescue(fn () => app(DaemonServerRepository::class)->setServer($server)->sync());
+        $job = new Unlock($server->id, $start ? time() + 3600 : 0);
+        try {
+            $job->handle();
+        } catch (Throwable $e) {
+            report($e);
+            dispatch($job->delay(15));
+        }
     }
 }

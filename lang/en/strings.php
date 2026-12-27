@@ -104,6 +104,7 @@ return [
         'client' => 'Skipped, only runs for players: :name.',
         'absent' => 'Not found: :name. Upload mods you built yourself as .tmod to the folder mods.',
         'ambiguous' => 'Several matches for :name. Please add it with its link.',
+        'kept' => 'Files of an interrupted change are still in :folder.',
         'unavailable' => 'No longer available in the Workshop: :id.',
     ],
     'states' => [

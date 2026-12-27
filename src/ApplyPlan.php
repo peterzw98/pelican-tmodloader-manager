@@ -53,12 +53,8 @@ final class ApplyPlan implements ShouldQueue
     {
         $this->phase($state, $plan);
         $this->row()->update(['active' => null]);
-        if (!$server = Server::where('uuid', $plan['server'])->first()) {
-            return;
-        }
-        Operations::unlock($server);
-        if ($state === 'done' ? $plan['start'] : $plan['stopped'] ?? false) {
-            rescue(fn () => app(DaemonServerRepository::class)->setServer($server)->power('start')->throw());
+        if ($server = Server::where('uuid', $plan['server'])->first()) {
+            Operations::unlock($server, $state === 'done' ? $plan['start'] : $plan['stopped'] ?? false);
         }
     }
 
@@ -250,7 +246,11 @@ final class ApplyPlan implements ShouldQueue
         $disk = new Disk($server);
         if ($plan['moves']) {
             // For undoing, "previous" is the source and "stage" receives the files that are taken out.
-            $disk->delete(InstallScript::FOLDER.(isset($plan['undo']) ? '/stage' : '/previous'));
+            if (isset($plan['undo'])) {
+                $disk->delete(InstallScript::FOLDER.'/stage');
+            } else {
+                $plan = $this->clear($disk, $plan);
+            }
         }
         $disk->move($plan['moves']);
         if ($plan['activeAfter'] !== $plan['activeBefore']) {
@@ -271,6 +271,24 @@ final class ApplyPlan implements ShouldQueue
         });
     }
 
+    /** After an interrupted change that was released, "previous" may hold the only copy of a mod that was uploaded by hand. */
+    private function clear(Disk $disk, array $plan): array
+    {
+        $previous = InstallScript::FOLDER.'/previous';
+        $last = DB::table('tmm_operations')->where('server', $plan['server'])->where('id', '<', $this->operation)
+            ->whereIn('state', ['done', 'reverted', 'released'])->latest('id')->first();
+        if ($last?->state !== 'released' || !$disk->exists($previous)) {
+            $disk->delete($previous);
+
+            return $plan;
+        }
+        $kept = InstallScript::FOLDER."/kept-$last->id";
+        $disk->move([[['from' => $previous, 'to' => $kept]]]);
+        $plan['notes'][] = ['kept', ['folder' => $kept]];
+
+        return $plan;
+    }
+
     /** Runs without checking the permissions of the user again, because half a change must not stay behind. */
     private function rollback(array $plan): void
     {
@@ -286,7 +304,8 @@ final class ApplyPlan implements ShouldQueue
     /** Starts another attempt to undo an interrupted change. */
     public function retry(Server $server): void
     {
-        if ($this->row()->where('server', $server->uuid)->where('state', 'blocked')->update(['state' => 'rollback', 'updated_at' => now()])) {
+        $row = $this->row()->where('server', $server->uuid)->first();
+        if ($row && Operations::retryable($row) && $this->row()->where('state', $row->state)->where('updated_at', $row->updated_at)->update(['state' => 'rollback', 'updated_at' => now()])) {
             dispatch(new self($this->operation));
         }
     }

@@ -104,6 +104,7 @@ return [
         'client' => 'Übersprungen, läuft nur bei Spielern: :name.',
         'absent' => 'Nicht gefunden: :name. Selbst gebaute Mods als .tmod in den Ordner mods hochladen.',
         'ambiguous' => 'Mehrere Treffer für :name. Bitte über den Link hinzufügen.',
+        'kept' => 'Dateien aus einer abgebrochenen Änderung liegen noch in :folder.',
         'unavailable' => 'Im Workshop nicht mehr verfügbar: :id.',
     ],
     'states' => [

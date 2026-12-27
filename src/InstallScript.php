@@ -12,6 +12,9 @@ final class InstallScript
 
     public const FOLDER = '.tmodloader-manager';
 
+    /** For a request that arrives after its change was given up. It leaves the server as it is. */
+    public const NOTHING = "#!/bin/bash\necho 'This change was cancelled'\nexit 0\n";
+
     /** @param  string[]  $ids */
     public static function render(string $nonce, array $ids): string
     {
