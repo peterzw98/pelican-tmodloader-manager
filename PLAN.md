@@ -98,7 +98,7 @@ Unterstützt wird das [tModLoader-Egg](https://github.com/pelican-eggs/games-sta
 - Das aktuelle tModLoader braucht .NET 8. Das Egg bietet dieses Image an.
 - `latest` installiert die neueste stabile Version. Steht eine Version nicht unter den ersten Einträgen der GitHub-Liste, installiert das Egg **ohne Fehler die neueste**. Das Plugin verlässt sich deshalb nicht auf die Variable `VERSION`.
 - Eine Neuinstallation über das Egg ersetzt tModLoader und `serverconfig.txt`. Für einen Mod-Wechsel ist sie ungeeignet.
-- Laut offizieller Doku läuft tModLoader nicht auf ARM. Solche Nodes lehnt das Plugin ab.
+- Laut offizieller Doku läuft tModLoader nicht auf ARM. Das Plugin prüft die Architektur des Nodes nicht.
 
 ## Umfang
 
@@ -189,6 +189,7 @@ Dabei gilt:
 
 - Das eigene Skript gibt es nur, solange ein Auftrag im Schritt „Laden“ ist und der Server nicht als „wird installiert“ markiert ist. Eine normale Neuinstallation bekommt das Skript des Eggs.
 - Vor dem Laden muss eine Anfrage von Wings über das Plugin gelaufen sein. Ist es abgeschaltet, während ein alter Queue-Worker noch läuft, bricht der Auftrag ab. Sonst würde Wings das Skript des Eggs ausführen und tModLoader samt `serverconfig.txt` ersetzen. Genau das ist im Test passiert, bevor es die Prüfung gab.
+- Wings nimmt die Anfrage sofort an und holt das Skript erst danach. Endet der Auftrag dazwischen, bekommt es zehn Minuten lang ein leeres Skript statt dem des Eggs.
 - Jeder Auftrag hat eine Zufallskennung. Nur ein Bericht mit dieser Kennung zählt, nicht die Fertigmeldung von Wings.
 - Auch die Fertigmeldung eigener Aufträge behandelt der Ersatz. Sonst stünde der Server nach einem fehlgeschlagenen Download auf „Neuinstallation fehlgeschlagen“ und wäre im Panel gesperrt. Außerdem bekäme der Besitzer bei jedem Mod-Wechsel eine Nachricht über eine Neuinstallation.
 - SteamCMD kommt von Valves Server, wie im offiziellen Dockerfile. Eine Prüfsumme dazu ist nicht bekannt.
@@ -315,6 +316,9 @@ Am 27.12.2026 mit einem eigenen Panel 1.0.1 und eigenem Wings 1.0.0 in der Test-
 | Neuinstallation, während Mods laden | Änderung bricht ohne Tausch ab. Wings lehnt die Neuinstallation ab, das Panel zeigt sie als fehlgeschlagen. Ein zweiter Versuch klappt. |
 | Sperre aufheben | Server startet wieder, neue Änderungen gehen |
 | Normale Neuinstallation | Bekommt das Skript des Eggs, Mods bleiben erhalten |
+| Wings angehalten, während der Auftrag die Installation anfordert | Auftrag scheitert, Wings holt danach nur das leere Skript. tModLoader und eine eigene Zeile in `serverconfig.txt` bleiben. |
+| Node antwortet beim Entsperren nicht | Das Entsperren wird wiederholt, der Server startet erst danach |
+| Symbolischer Link in `stage/` | Wird vor dem Laden entfernt, das Ziel bleibt unverändert |
 | Zusammen mit `minecraft-manager` 1.0.1 | Beide geladen, Startsperre wirkt |
 | Sammlungen | Drei echte mit 23 bis 115 Einträgen richtig aufgelöst, aber nicht installiert |
 | Seite im Browser | Reiter, Suche, Filter, Hinzufügen und Hochladen einer `enabled.json`, hell, dunkel und in Handybreite |
@@ -329,15 +333,21 @@ Nicht geprüft:
 
 ### Automatisch, ohne Netz
 
+`tests/panel.sh` prüft im Panel-Container, mit einem nachgebildeten Wings und Steam im Speicher:
+
 - Links, IDs, `install.txt` mit Windows-Zeilenenden, Einschleusungsversuche
-- `enabled.json`: gültig, leer, kaputt, zu groß, unbekannte Namen, mehrere Treffer, reine Client-Mods
-- Schlüssel fehlt oder wird abgelehnt, Schlüssel taucht in keiner Meldung auf
-- `.tmod` lesen: gültig, abgeschnitten, manipulierte Längen, mehrere Fassungen
+- `enabled.json`: gültig, leer, kaputt, mit BOM, unbekannte Namen, reine Client-Mods
+- Bericht und `.tmod`-Eigenschaften: abgeschnitten, manipulierte Längen, zu viele Einträge, mehrere Fassungen
 - Abhängigkeiten: fehlend, zu alt, falsche Hauptversion, Kreis
-- Rechte je Aktion, fremder Server, Rechteentzug während des Auftrags
-- Rückweg nach Abbruch an jedem Schritt
-- Beide Plugins zusammen: Beide Startsperren wirken in jeder Ladereihenfolge
-- Normale Neuinstallation bekommt weiterhin das Skript des Eggs
+- Rechte eines Unterbenutzers, fremder Server, geänderter Startbefehl
+- Ganze Aufträge: Einlesen, Hinzufügen, Schalten, Entfernen, Zurücknehmen, Liste, von Hand ersetzte Mods
+- Abbruch beim Tausch, hängender Auftrag, „Erneut zurücksetzen“, „Sperre aufheben“
+- Skript für Wings: eigenes, leeres nach vorzeitigem Ende, das des Eggs bei normaler Neuinstallation
+- Wiederholtes Entsperren, Start erst nach der Bestätigung
+- Verschachtelte Sammlungen, Grenzen für Steam-Anfragen, Steam antwortet nicht, volle Backup-Plätze
+- Startsperre zusammen mit einem Plugin, das dieselbe Klasse ersetzt
+
+Nicht automatisch geprüft: Rechteentzug mitten im Auftrag, Abbruch an jedem einzelnen Schritt, ein von Steam abgelehnter Schlüssel.
 
 ## Entscheidungen
 

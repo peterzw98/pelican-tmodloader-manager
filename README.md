@@ -10,7 +10,7 @@ Plugin für das [Pelican Panel](https://pelican.dev). Server mit dem tModLoader-
 
 Die Seite nutzt Tabellen und Dialoge des Panels und liegt auf Deutsch und Englisch vor.
 
-**Version 0.1.0** für Pelican 1.0.1 und Wings 1.0.0. Was geprüft ist und warum es so gebaut ist, steht im [Plan](PLAN.md).
+**Version 0.1.1** für Pelican 1.0.1 und Wings 1.0.0. Was geprüft ist und warum es so gebaut ist, steht im [Plan](PLAN.md).
 
 ## Installation
 
@@ -26,7 +26,11 @@ Die Seite nutzt Tabellen und Dialoge des Panels und liegt auf Deutsch und Englis
 | `TMM_EGGS` | UUIDs der Eggs, mit Komma getrennt. Standard ist das [tModLoader-Egg](https://github.com/pelican-eggs/games-standalone/tree/main/terraria/tmodloader) von Pelican. |
 | `QUEUE_CONNECTION` | Muss `database` sein. |
 
-**Backups:** Gibt es schon eine Welt, ist vor Updates, Entfernen, Deaktivieren, Zurücknehmen und Listen ein Backup Pflicht. Pelican legt Server ohne Angabe aber mit einem Backup-Limit von 0 an. Dann läuft die Änderung **ohne** Backup, der Dialog weist darauf hin. Sind alle Plätze belegt oder gab es schon zwei Backups in zehn Minuten (Standard von Pelican), bricht die Änderung vorher ab. Backups enthalten auch die Mods, bei großen Listen also mehrere Gigabyte.
+Stehen die Variablen nur in der Datei `.env`, darf das Panel keinen Konfigurationscache verwenden (`php artisan config:cache` oder `optimize`). Laravel liest die Datei dann nicht mehr, und `TMM_STEAM_KEY` und `TMM_EGGS` fehlen. `php artisan config:clear` behebt das. Das offizielle Docker-Image legt keinen solchen Cache an.
+
+Mit dem Steam-Schlüssel sind je Benutzer 1000 Anfragen in der Stunde möglich, weil Steam das ganze Panel auf 100.000 am Tag begrenzt.
+
+**Backups:** Gibt es schon eine Welt, ist vor Updates, Entfernen, Deaktivieren, Zurücknehmen und Listen ein Backup Pflicht. Pelican legt Server ohne Angabe aber mit einem Backup-Limit von 0 an. Dann läuft die Änderung **ohne** Backup, der Dialog weist darauf hin. Sind alle Plätze belegt oder gab es schon zwei Backups in zehn Minuten (Standard von Pelican), lehnt schon der Dialog die Änderung ab. Backups enthalten auch die Mods, bei großen Listen also mehrere Gigabyte.
 
 ## Liste hochladen
 
@@ -41,13 +45,17 @@ Eigene `.tmod`-Dateien kommen über den Dateimanager nach `mods/`. Danach auf de
 
 ## Vorhandene Mods
 
-Workshop-Mods und `.tmod`-Dateien, die schon auf dem Server liegen, erscheinen sofort als „Nicht eingelesen“. **Mods einlesen** liest Name, Version und Abhängigkeiten, ohne etwas neu zu laden. Ein laufender Server wird dafür gestoppt. Von Hand hochgeladene Dateien ordnet das Plugin keinem Workshop-Eintrag zu. Steht dieselbe Mod in einer Liste, lädt es sie zusätzlich aus dem Workshop.
+Workshop-Mods und `.tmod`-Dateien, die schon auf dem Server liegen, erscheinen sofort als „Nicht eingelesen“. **Mods einlesen** liest Name, Version und Abhängigkeiten, ohne etwas neu zu laden. Ein laufender Server wird dafür gestoppt. Von Hand hochgeladene Dateien ordnet das Plugin keinem Workshop-Eintrag zu. Steht dieselbe Mod in einer `install.txt`, lädt es sie zusätzlich aus dem Workshop. Eine `enabled.json` allein nutzt die vorhandene Datei.
+
+Liegen nicht eingelesene Mods auf dem Server, liest jede andere Änderung sie gleich mit ein.
 
 ## Verhalten
 
 - Vor jeder Änderung zeigt ein Dialog, was passiert. Ein laufender Server wird sauber gestoppt und auf Wunsch danach gestartet. Solange die Änderung läuft, lässt er sich nicht starten.
 - Neue Mods landen zuerst in `.tmodloader-manager/` und werden geprüft. Scheitert eine, bleibt alles beim Alten. Scheitert der Tausch, setzt das Plugin ihn zurück.
-- Gelingt auch das nicht, bleibt der Server gesperrt, bis jemand **Erneut zurücksetzen** oder **Sperre aufheben** wählt.
+- Gelingt auch das nicht, bleibt der Server gesperrt, bis jemand **Erneut zurücksetzen** oder **Sperre aufheben** wählt. Dateien aus so einer Änderung hebt die nächste in `.tmodloader-manager/kept-…` auf. Der Ordner lässt sich löschen, wenn nichts darin fehlt.
+- Antwortet der Node am Ende nicht, wiederholt das Plugin das Entsperren bis zu einen Tag lang und startet den Server erst danach. Gelingt es erst nach über einer Stunde, startet er nicht mehr von selbst.
+- Eine ungültige `mods/enabled.json` lehnt das Plugin ab, statt alle Mods auszuschalten.
 - **Letzte Änderung zurücknehmen** betrifft nur die Mods. Hat der Server die Welt schon mit den neuen Mods gespeichert, hilft nur das Backup.
 - Die vorherige Fassung bleibt bis zur nächsten Änderung liegen und braucht so lange Platz.
 - Egg, tModLoader und `serverconfig.txt` ändert das Plugin nicht. Eine normale Neuinstallation über das Panel geht weiterhin und behält die Mods.

@@ -2,7 +2,7 @@
     "id": "tmodloader-manager",
     "name": "tModLoader Manager",
     "author": "tModLoader Manager Contributors",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "description": "Mods aus dem Steam Workshop für tModLoader-Server verwalten",
     "category": "plugin",
     "namespace": "TmodLoaderManager",
