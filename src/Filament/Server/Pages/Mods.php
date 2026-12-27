@@ -536,7 +536,7 @@ class Mods extends Page implements HasTable
     /** A refused change is a warning, a technical failure is an error. */
     private function fail(string $message, string $status = 'danger'): void
     {
-        Notification::make()->title(self::text('notifications.failed'))->body($message)->status($status)->send();
+        Notification::make()->title(self::text('notifications.failed'))->body(e($message))->status($status)->send();
     }
 
     private function propose(?array $plan): void

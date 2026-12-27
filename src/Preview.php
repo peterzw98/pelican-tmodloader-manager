@@ -42,7 +42,9 @@ final class Preview
             throw new Problem('nothing');
         }
 
-        return $this->finish(['load' => $found['load'], 'change' => ['enable' => $found['enable']], 'notes' => $found['notes']], false);
+        return $this->finish(['load' => $found['load'], 'change' => ['enable' => $found['enable']], 'notes' => $found['notes']],
+            // Outdated mods that are already installed get replaced, which is an update.
+            (bool) array_intersect_key($found['load'], $this->state['mods']));
     }
 
     /** @param  string[]  $contents  Uploaded files. The list describes which mods are active afterwards. */

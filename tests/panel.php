@@ -40,6 +40,11 @@ DB::table('tmm_operations')->where('id', $id)->update(['state' => 'writing']);
 check($handle() === ['suspended' => true, 'skip_egg_scripts' => true], 'only while loading');
 DB::table('tmm_operations')->delete();
 
+$job = (object) ['active' => 'a', 'state' => 'backup', 'created_at' => now()->subHours(2), 'updated_at' => now()->subHour()];
+check(Operations::stuck($job), 'a vanished backup job does not lock forever');
+$job->updated_at = now();
+check(!Operations::stuck($job), 'a long backup that is still watched is not stuck');
+
 $start = './tModLoaderServer -ip 0.0.0.0 -config serverconfig.txt -tmlsavedirectory ~/saves -modpath ~/mods';
 foreach ([[$start, true], ["$start -x 1", true], [str_replace('~/mods', '~/other', $start), false], ["$start -steamworkshopfolder x", false], ["$start -modpack p", false], ['./tModLoaderServer', false]] as [$startup, $ok]) {
     check((bool) Operations::standard($server->forceFill(['startup' => $startup])) === $ok, 'startup '.substr($startup, -30));
