@@ -160,7 +160,7 @@ class Mods extends Page implements HasTable
             rescue(function () {
                 $ids = array_filter([...array_keys($this->state['mods']), ...$this->state['unknown']], fn ($key) => !str_starts_with((string) $key, 'mods/'));
                 $this->state['details'] = Workshop::details(array_map(strval(...), array_values($ids)));
-                $this->state['outdated'] = Preview::outdated($this->state['mods']);
+                $this->state['outdated'] = Preview::outdated($this->state['mods'], $this->state['loader']);
             });
         }
 

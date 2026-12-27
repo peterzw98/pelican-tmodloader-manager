@@ -80,6 +80,56 @@ check(!$try($all, ['running' => true]) && $try([...$all, 'control.stop'], ['runn
 check(!$try($all, ['start' => true]) && $try([...$all, 'control.start'], ['start' => true]), 'starting needs its own permission');
 check(!$try($all, ['server' => 'c']) && !$try($all, ['actor' => 1]) && !$try($all, ['profile' => 'x']), 'plan of another server, user or egg');
 
+// Settings in the plugin list, against the real .env of this disposable container
+$envFile = app()->environmentFilePath();
+$envBefore = is_file($envFile) ? file_get_contents($envFile) : null;
+file_put_contents($envFile, "KEEP_ME=\"a b\"\n");
+$settings = new TmodLoaderManager\TmodLoaderManagerPlugin;
+$stored = fn () => Dotenv\Dotenv::parse(file_get_contents($envFile));
+$form = function () use ($settings) {
+    $page = new class extends \Livewire\Component implements \Filament\Schemas\Contracts\HasSchemas {
+        use \Filament\Schemas\Concerns\InteractsWithSchemas;
+        public ?array $data = [];
+    };
+
+    return \Filament\Schemas\Schema::make($page)->statePath('data')->components($settings->getSettingsForm());
+};
+$submit = function (string $value) use ($form, $settings) {
+    $schema = $form();
+    $schema->fill(['steam_key' => $value]);
+    $settings->saveSettings($schema->getState());
+};
+$submit(' 0123456789ABCDEF0123456789abcdef ');
+check($stored() === ['KEEP_ME' => 'a b', 'TMM_STEAM_KEY' => '0123456789ABCDEF0123456789abcdef'], 'key saved without spaces, other values kept');
+try {
+    $submit("0123456789ABCDEF0123456789abcde\nX=1");
+    $refused = false;
+} catch (Illuminate\Validation\ValidationException) {
+    $refused = true;
+}
+check($refused && $stored()['TMM_STEAM_KEY'] === '0123456789ABCDEF0123456789abcdef', 'malformed key refused');
+$submit('');
+check($stored() === ['KEEP_ME' => 'a b', 'TMM_STEAM_KEY' => ''], 'key removed');
+config(['tmodloader-manager.steam_key' => 'from-config']);
+check($settings->getSettingsFormData() === ['steam_key' => 'from-config'], 'form shows the current key');
+App\Helpers\ProcessEnv::capture(['TMM_STEAM_KEY' => 'x']);
+check($settings->getSettingsForm()[0]->isDisabled(), 'locked if the container sets the key');
+App\Helpers\ProcessEnv::capture([]);
+config(['panel.env_read_only' => true]);
+check($settings->getSettingsForm()[0]->isDisabled(), 'locked if .env is read only');
+$shown = function () {
+    $mailbox = app(\Filament\Notifications\NotificationMailbox::class);
+    $mailbox->flush();
+
+    return collect($mailbox->tryPull())->last()['status'] ?? null;
+};
+check($shown() === 'success', 'a save is confirmed');
+$settings->saveSettings(['steam_key' => '0123456789ABCDEF0123456789abcdef']);
+check($shown() === 'danger' && $stored()['TMM_STEAM_KEY'] === '', 'a failed save is reported');
+config(['panel.env_read_only' => false, 'tmodloader-manager.steam_key' => '']);
+check((new App\Models\Plugin)->forceFill(['namespace' => 'TmodLoaderManager', 'class' => 'TmodLoaderManagerPlugin'])->hasSettings(), 'panel offers the settings');
+$envBefore === null ? unlink($envFile) : file_put_contents($envFile, $envBefore);
+
 require __DIR__.'/flow.php';
 
 foreach (['strings', 'errors'] as $file) {

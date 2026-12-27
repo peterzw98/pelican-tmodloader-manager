@@ -287,6 +287,36 @@ rejects(fn () => $preview('disable')->toggle('33', false), 'active_invalid', 'in
 Wings::$tree['mods/enabled.json'] = "\xEF\xBB\xBF$list";
 check($run($submit($preview('disable')->toggle('33', false))) === 'done' && $active() === ['Lib', 'Main', 'Own'], 'enabled.json with BOM');
 
+// Mods that already are what the Workshop offers are not downloaded again
+$summary = fn (string $name, string $versions) => ['time_updated' => 5000, 'kvtags' => [['key' => 'name', 'value' => $name], ['key' => 'versionsummary', 'value' => $versions]]];
+$offer = function (int $id, string $name, string $versions) use ($steam, $item, $summary) {
+    $steam->items[$id] = $item($id, $name, $summary($name, $versions));
+    Cache::flush();
+};
+$offer(22, 'Main', '2025.3:0.9;2026.9:1.0;2026.12:9.0');
+$now = Operations::state($server(), new TmodLoaderManager\Disk($server()));
+check(!isset(Preview::outdated($now['mods'], $now['loader'])[22]), 'only the date changed: not outdated, and a version for a newer tModLoader does not count');
+rejects(fn () => $preview('add')->add(['22']), 'nothing', 'adding an active mod in its current version changes nothing');
+check($preview('list')->upload(["11\n22"])['load'] === [], 'a list only downloads what is missing');
+$offer(22, 'Main', '2026.9:1.0;2026.10:1.0.1');
+check(isset(Preview::outdated($now['mods'], $now['loader'])[22]) && array_keys($preview('list')->upload(["11\n22"])['load']) === [22], 'a higher version is downloaded');
+$offer(22, 'Main', '');
+check(isset(Preview::outdated($now['mods'], $now['loader'])[22]), 'without versions the date decides');
+$offer(88, 'Own', '2026.9:1.0');
+$run($submit($preview('disable')->toggle('mods/Own.tmod', false)));
+Wings::$calls = [];
+$plan = $preview('add')->add(['88']);
+check($plan['load'] === [] && $plan['change']['enable'] === ['mods/Own.tmod'], 'a file uploaded by hand is used instead of a download');
+check($run($submit($plan)) === 'done' && $active() === ['Lib', 'Main', 'Own'] && !in_array('reinstall', Wings::$calls, true), 'and only switched on');
+$offer(88, 'Own', '2026.9:1.1');
+check(array_keys($preview('add')->add(['88'])['load']) === [88], 'an old file uploaded by hand is not enough');
+Wings::$times['mods/Own.tmod'] = 1550;
+rejects(fn () => $preview('add')->add(['88']), 'scan_first', 'a file that was not read yet is read first');
+Wings::$times['mods/Own.tmod'] = 1500;
+unset($steam->items[88]);
+$steam->items[22] = $item(22, 'Main');
+Cache::flush();
+
 // The change ends before Wings asks for the script
 Wings::$install = null;
 $steam->items[44] = $item(44, 'New');
@@ -400,7 +430,7 @@ check($notes === ['client', 'unmatched', 'unmatched'], 'what is missing is named
 $mods = Operations::last('s1')->plan['after'];
 $mods[55] = ['updated' => 1] + $mods[66];
 $mods[66]['updated'] = 1;
-check(array_diff([44, 66], array_keys(Preview::outdated($mods))) === [] && !isset(Preview::outdated($mods)[55]), 'client mods do not count as outdated');
+check(array_diff([44, 66], array_keys(Preview::outdated($mods, null))) === [] && !isset(Preview::outdated($mods, null)[55]), 'client mods do not count as outdated');
 
 // Backups
 Wings::$tree += ['saves' => null, 'saves/Worlds' => null, 'saves/Worlds/w.wld' => 'w'];

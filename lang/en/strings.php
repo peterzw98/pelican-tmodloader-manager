@@ -5,6 +5,13 @@ return [
     'unknown' => 'Not read yet',
     'active' => 'Active mods',
     'last_change' => 'Last change',
+    'config' => [
+        'steam_key' => 'Steam Web API key',
+        'steam_key_help' => 'Optional, from steamcommunity.com/dev/apikey. Needed for the mod search and dependencies. Leave empty to remove it.',
+        'locked' => 'This value is set outside the panel or the .env file is read only. It cannot be changed here.',
+        'saved' => 'Key saved',
+        'failed' => 'The key could not be saved',
+    ],
     'permissions' => [
         'tmodloader_title' => 'tModLoader',
         'tmodloader_desc' => 'Permissions for the tModLoader Manager.',

@@ -10,5 +10,7 @@ ${ENGINE:-podman} run --rm --network none --entrypoint sh \
         mkdir plugins/tmodloader-manager
         cp -r /tmm/database /tmm/src /tmm/lang /tmm/config /tmm/plugin.json plugins/tmodloader-manager/
         php artisan p:plugin:install tmodloader-manager
-        php /tmm/tests/panel.php
+        # An uncaught exception ends PHP with exit code 0 here, so look for the last line.
+        php /tmm/tests/panel.php | tee /tmp/out
+        grep -qx "ALL OK" /tmp/out
     '

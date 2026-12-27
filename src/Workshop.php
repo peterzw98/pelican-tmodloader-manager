@@ -252,6 +252,14 @@ final class Workshop
         $tags = array_map(strtolower(...), array_column($item['tags'] ?? [], 'tag'));
         $values = array_column($item['kvtags'] ?? [], 'value', 'key');
         $image = $item['preview_url'] ?? null;
+        $versions = [];
+        // For example "2026.9:1.2;2026.10:1.3": the version of the mod for each tModLoader release.
+        foreach (explode(';', $values['versionsummary'] ?? '') as $part) {
+            if (str_contains($part, ':')) {
+                [$release, $version] = explode(':', $part, 2);
+                $versions[$release] = $version;
+            }
+        }
 
         return [
             'id' => $id,
@@ -266,6 +274,7 @@ final class Workshop
             // Only known with a key: Workshop IDs of required mods and one version for each tModLoader release.
             'children' => array_map(strval(...), array_column(array_filter($item['children'] ?? [], fn ($child) => ($child['file_type'] ?? 0) === 0), 'publishedfileid')),
             'releases' => array_values(array_filter(array_map(fn ($part) => strtok($part, ':'), explode(';', $values['versionsummary'] ?? '')))),
+            'versions' => $versions,
         ];
     }
 }

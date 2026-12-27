@@ -10,21 +10,23 @@ Plugin für das [Pelican Panel](https://pelican.dev). Server mit dem tModLoader-
 
 Die Seite nutzt Tabellen und Dialoge des Panels und liegt auf Deutsch und Englisch vor.
 
-**Version 0.1.2** für Pelican 1.0.1 und Wings 1.0.0. Was geprüft ist und warum es so gebaut ist, steht im [Plan](PLAN.md).
+**Version 1.0.2** für Pelican 1.0.1 und Wings 1.0.0. Was geprüft ist und warum es so gebaut ist, steht im [Plan](PLAN.md).
 
 ## Installation
 
 1. Im Adminbereich unter Plugins „Von URL importieren“ wählen und `https://github.com/peterzw98/pelican-tmodloader-manager/archive/refs/heads/main.zip` eintragen. Alternativ `plugin.json`, `config`, `database`, `lang` und `src` nach `plugins/tmodloader-manager` kopieren. Die Dateien müssen dem Benutzer des Webservers gehören.
 2. Beim Plugin auf „Installieren“ klicken oder im Panelverzeichnis `php artisan p:plugin:install tmodloader-manager` ausführen.
-3. Den Steam-Schlüssel in der Umgebung des Panels setzen, dann den Konfigurationscache leeren.
+3. Den Steam-Schlüssel über das Zahnrad beim Plugin eintragen.
 
 **Update:** Dieselbe Adresse noch einmal importieren, Pelican installiert die neue Version dann selbst. Wer Dateien kopiert, wiederholt Schritt 2. Vorher müssen laufende Änderungen abgeschlossen sein.
 
 | Variable | Bedeutung |
 |---|---|
-| `TMM_STEAM_KEY` | [Steam-Schlüssel](https://steamcommunity.com/dev/apikey), optional. Ohne ihn fehlen die Suche, automatisch ergänzte Abhängigkeiten und das Hochladen einer `enabled.json` ohne `install.txt`. |
+| `TMM_STEAM_KEY` | [Steam-Schlüssel](https://steamcommunity.com/dev/apikey), optional. Geht auch im Panel, siehe unten. Ohne ihn fehlen die Suche, automatisch ergänzte Abhängigkeiten und das Hochladen einer `enabled.json` ohne `install.txt`. |
 | `TMM_EGGS` | UUIDs der Eggs, mit Komma getrennt. Standard ist das [tModLoader-Egg](https://github.com/pelican-eggs/games-standalone/tree/main/terraria/tmodloader) von Pelican. |
 | `QUEUE_CONNECTION` | Muss `database` sein. |
+
+Den Steam-Schlüssel kannst du auch im Adminbereich unter Plugins über das Zahnrad eintragen, sobald das Plugin installiert ist. Pelican speichert ihn in der `.env` des Panels. Ist er schon in der Umgebung des Containers gesetzt, gilt dieser Wert und das Feld ist gesperrt.
 
 Stehen die Variablen nur in der Datei `.env`, darf das Panel keinen Konfigurationscache verwenden (`php artisan config:cache` oder `optimize`). Laravel liest die Datei dann nicht mehr, und `TMM_STEAM_KEY` und `TMM_EGGS` fehlen. `php artisan config:clear` behebt das. Das offizielle Docker-Image legt keinen solchen Cache an.
 
@@ -39,13 +41,13 @@ Am besten die `install.txt`. Im Spiel: Workshop → Mod Packs → „Save Enable
 - Die Liste beschreibt, was aktiv sein soll. Andere vorhandene Mods werden ausgeschaltet, aber nicht gelöscht. Was eine Mod aus der Liste braucht, bleibt an.
 - Mods, die nur bei Spielern laufen, werden übersprungen und genannt.
 - Gibt es zu einem Namen aus der `enabled.json` mehrere Einträge im Workshop, wird keiner davon genommen. Diese Mod per Link hinzufügen.
-- Geladen wird immer die aktuelle Fassung aus dem Workshop.
+- Geladen wird immer die aktuelle Fassung aus dem Workshop. Mods, die schon in dieser Fassung auf dem Server liegen, lädt das Plugin nicht noch einmal.
 
 Eigene `.tmod`-Dateien kommen über den Dateimanager nach `mods/`. Danach auf der Seite **Mods einlesen** wählen.
 
 ## Vorhandene Mods
 
-Workshop-Mods und `.tmod`-Dateien, die schon auf dem Server liegen, erscheinen sofort als „Nicht eingelesen“. **Mods einlesen** liest Name, Version und Abhängigkeiten, ohne etwas neu zu laden. Ein laufender Server wird dafür gestoppt. Von Hand hochgeladene Dateien ordnet das Plugin keinem Workshop-Eintrag zu. Steht dieselbe Mod in einer `install.txt`, lädt es sie zusätzlich aus dem Workshop. Eine `enabled.json` allein nutzt die vorhandene Datei.
+Workshop-Mods und `.tmod`-Dateien, die schon auf dem Server liegen, erscheinen sofort als „Nicht eingelesen“. **Mods einlesen** liest Name, Version und Abhängigkeiten, ohne etwas neu zu laden. Ein laufender Server wird dafür gestoppt. Steht eine von Hand hochgeladene Mod auch in einer `install.txt`, nutzt das Plugin die vorhandene Datei, wenn sie die aktuelle Version für dein tModLoader hat. Sonst lädt es die neue zusätzlich aus dem Workshop. Dafür braucht es den Steam-Schlüssel, ohne ihn lädt es die Mod immer. Eine `enabled.json` allein nutzt stets die vorhandene Datei.
 
 Liegen nicht eingelesene Mods auf dem Server, liest jede andere Änderung sie gleich mit ein.
 

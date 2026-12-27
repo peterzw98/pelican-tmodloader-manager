@@ -5,6 +5,13 @@ return [
     'unknown' => 'Noch nicht gelesen',
     'active' => 'Aktive Mods',
     'last_change' => 'Letzte Änderung',
+    'config' => [
+        'steam_key' => 'Steam-Web-API-Schlüssel',
+        'steam_key_help' => 'Optional, von steamcommunity.com/dev/apikey. Nötig für die Mod-Suche und Abhängigkeiten. Leer lassen, um ihn zu entfernen.',
+        'locked' => 'Dieser Wert ist außerhalb des Panels festgelegt oder die Datei .env ist schreibgeschützt. Er lässt sich hier nicht ändern.',
+        'saved' => 'Schlüssel gespeichert',
+        'failed' => 'Schlüssel konnte nicht gespeichert werden',
+    ],
     'permissions' => [
         'tmodloader_title' => 'tModLoader',
         'tmodloader_desc' => 'Berechtigungen für den tModLoader Manager.',

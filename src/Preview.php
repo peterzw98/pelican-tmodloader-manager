@@ -98,7 +98,7 @@ final class Preview
     /** @param  ?string  $id  Null updates all mods */
     public function update(?string $id = null): array
     {
-        $ids = $id === null ? array_keys(self::outdated($this->state['mods'])) : [$id];
+        $ids = $id === null ? array_keys(self::outdated($this->state['mods'], $this->state['loader'])) : [$id];
         if (!$ids) {
             throw new Problem('nothing');
         }
@@ -111,14 +111,47 @@ final class Preview
     }
 
     /** @return array<int|string, array> Workshop mods with a newer version */
-    public static function outdated(array $mods): array
+    public static function outdated(array $mods, ?string $loader): array
     {
         $mods = array_filter($mods, fn ($key) => !str_starts_with((string) $key, 'mods/'), ARRAY_FILTER_USE_KEY);
         $details = Workshop::details(array_map(strval(...), array_keys($mods)));
 
         // The server does not load client mods, so their updates do not matter.
         return array_filter($mods, fn ($mod, $key) => $mod['side'] !== 'Client' && !($details[$key]['client'] ?? false)
-            && ($details[$key]['updated'] ?? 0) > $mod['updated'], ARRAY_FILTER_USE_BOTH);
+            && isset($details[$key]) && !self::current($mod, $details[$key], $loader), ARRAY_FILTER_USE_BOTH);
+    }
+
+    /**
+     * Whether a download would bring nothing new. The date of Steam also changes with the description, and files that were uploaded
+     * by hand have none. The version is certain, because tModLoader only accepts uploads with a higher one. It needs a key.
+     */
+    private static function current(array $mod, array $item, ?string $loader): bool
+    {
+        if ($item['updated'] <= $mod['updated']) {
+            return true;
+        }
+        $offered = $loader ? array_filter($item['versions'] ?? [], fn ($release) => Report::suits((string) $release, $loader), ARRAY_FILTER_USE_KEY) : [];
+
+        return $offered && $mod['usable'] && $mod['good'] && !array_filter($offered, fn ($version) => version_compare($version, $mod['version'], '>'));
+    }
+
+    /** Key of a file that was uploaded by hand and already is what the Workshop offers */
+    private function uploaded(array $item): ?string
+    {
+        if (!isset($item['name'])) {
+            return null;
+        }
+        if (in_array("mods/{$item['name']}.tmod", $this->state['unknown'], true)) {
+            // Its version is not known yet. Downloading would only add a second copy.
+            throw new Problem('scan_first');
+        }
+        foreach ($this->state['mods'] as $key => $mod) {
+            if (str_starts_with((string) $key, 'mods/') && $mod['name'] === $item['name'] && self::current($mod, $item, $this->state['loader'])) {
+                return $key;
+            }
+        }
+
+        return null;
     }
 
     public function toggle(string $key, bool $active): array
@@ -199,11 +232,12 @@ final class Preview
 
                     continue;
                 }
-                $enable[] = $id;
+                $file = $present ? null : $this->uploaded($item);
+                $enable[] = $file ?? $id;
                 if (!$given && isset($item['name'])) {
                     $added[] = $item['name'];
                 }
-                if ($item && (!$present || ($mod && $item['updated'] > $mod['updated']))) {
+                if ($item && !$file && (!$present || ($mod && !self::current($mod, $item, $this->state['loader'])))) {
                     $loader = $this->state['loader'];
                     if ($loader && $item['releases'] && !array_filter($item['releases'], fn ($release) => Report::suits($release, $loader))) {
                         throw new Problem('incompatible', ['name' => $item['title'], 'built' => implode(', ', $item['releases']), 'loader' => $loader]);
